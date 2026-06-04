@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimNum — Escenario D: Integración numérica</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ========== ESTILOS BASE (íntegros del proyecto) ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #07080d; --surface: #0e1018; --card: #13161f; --border: #1e2436; --border2: #2a334d;
+      --neon-yellow: #ffe033; --neon-green: #00f5a0; --neon-pink: #ff3dac; --neon-blue: #3db8ff;
+      --neon-purple: #b060ff; --neon-orange: #ff6a2b; --text: #edf0f8; --muted: #5a6480;
+      --font-head: 'Syne', sans-serif; --font-mono: 'Space Mono', monospace; --radius: 10px; --gap: 1.5rem;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: 14px;
+      line-height: 1.7; overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #2a334d; border-radius: 3px; }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background: radial-gradient(ellipse 600px 400px at 10% 20%, rgba(255,224,51,.06) 0%, transparent 70%),
+                  radial-gradient(ellipse 500px 350px at 90% 70%, rgba(176,96,255,.07) 0%, transparent 70%),
+                  radial-gradient(ellipse 400px 300px at 50% 100%, rgba(0,245,160,.05) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size: 36px 36px; pointer-events: none; z-index: 0;
+    }
+    .page-wrap { position: relative; z-index: 1; }
+
+    .sidebar {
+      position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: var(--surface);
+      border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 2rem 1.25rem;
+      z-index: 100; overflow-y: auto;
+    }
+    .sidebar-logo {
+      font-family: var(--font-head); font-size: 1.5rem; font-weight: 800;
+      background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.25rem;
+    }
+    .sidebar-tagline { font-size: 0.7rem; color: var(--muted); margin-bottom: 2rem; text-transform: uppercase; }
+    .nav-section-label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 1.25rem 0 0.5rem; }
+    .nav-link {
+      display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: var(--radius);
+      color: var(--muted); text-decoration: none; font-size: 0.78rem; transition: all .2s; border: 1px solid transparent;
+    }
+    .nav-link:hover, .nav-link.active { background: var(--card); border-color: var(--border2); color: var(--text); }
+    .nav-link.active { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+    .sidebar-footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.65rem; color: var(--muted); }
+
+    .main { margin-left: 240px; min-height: 100vh; padding: 2.5rem 2.5rem 4rem; }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); transition: transform .25s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; padding: 1.25rem; padding-top: 4rem; }
+      .hamburger { display: flex; align-items: center; position: fixed; top: 1rem; left: 1rem; z-index: 200; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 0.5rem 0.65rem; cursor: pointer; color: var(--text); font-size: 1.1rem; }
+    }
+    .hamburger { display: none; }
+
+    .section { margin-bottom: 3rem; scroll-margin-top: 2rem; }
+    .section-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border2); }
+    .section-title { font-family: var(--font-head); font-size: 1.6rem; font-weight: 700; }
+    .card { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1.5rem; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap); }
+    .context-box { background: rgba(61,184,255,.05); border: 1px solid rgba(61,184,255,.2); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1.5rem; font-size: 0.85rem; color: #a8c8e8; }
+    .info-badge { display: inline-block; font-size: 0.65rem; padding: 0.2rem 0.65rem; border-radius: 20px; border: 1px solid; margin-right: 0.5rem; margin-bottom: 0.5rem; }
+    .badge-purple { color: var(--neon-purple); border-color: rgba(176,96,255,.5); background: rgba(176,96,255,.1); }
+    .form-group { margin-bottom: 1rem; }
+    .form-label { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.4rem; }
+    .form-input, .form-select { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); font-family: var(--font-mono); font-size: 0.82rem; padding: 0.55rem 0.85rem; }
+    .radio-group { display: flex; gap: 1.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
+    .radio-group label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; }
+    .btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.25rem; border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; cursor: pointer; border: none; transition: all .18s; text-transform: uppercase; }
+    .btn-primary { background: var(--neon-yellow); color: #0a0800; box-shadow: 0 0 16px rgba(255,224,51,.3); }
+    .btn-primary:hover { background: #ffea66; transform: translateY(-1px); }
+    .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+    .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    .result-panel { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; }
+    .result-title { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 0.5rem; }
+    .result-value { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--neon-yellow); }
+    .table-wrap { overflow-x: auto; margin-top: 1rem; border: 1px solid var(--border2); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+    th { padding: 0.65rem 1rem; text-align: left; font-size: 0.6rem; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border2); }
+    td { padding: 0.5rem 1rem; border-bottom: 1px solid rgba(30,36,54,.7); }
+    .chart-wrap { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; }
+    .math-explanation { background: rgba(176,96,255,.05); border-left: 3px solid var(--neon-purple); padding: 1rem; border-radius: var(--radius); margin-top: 1rem; font-family: var(--font-mono); font-size: 0.8rem; }
+    .analysis-box { background: rgba(255,224,51,.05); border-left: 3px solid var(--neon-yellow); padding: 1rem; border-radius: var(--radius); margin-top: 1rem; }
+    .footer { margin-top: 3rem; padding: 1.5rem 0; border-top: 1px solid var(--border); text-align: center; font-size: 0.7rem; color: var(--muted); }
+    .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,224,51,.25); border-top-color: var(--neon-yellow); border-radius: 50%; animation: spin .6s linear infinite; margin-right: 0.5rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-message { background: rgba(255,61,172,.15); border-left: 3px solid var(--neon-pink); padding: 0.5rem 1rem; border-radius: var(--radius); color: var(--neon-pink); font-size: 0.75rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">SimNum</div>
+  <div class="sidebar-tagline">Métodos Numéricos · Crisis Simulada</div>
+  <span class="nav-section-label">Navegación</span>
+  <a href="index.html" class="nav-link">⬡ Inicio</a>
+  <a href="escenario-a.html" class="nav-link">A. Sistemas Lineales</a>
+  <a href="escenario-b.html" class="nav-link">B. EDO (Reservas)</a>
+  <a href="escenario-c.html" class="nav-link">C. Interpolación</a>
+  <a href="escenario-d.html" class="nav-link active">D. Integración</a>
+  <a href="escenario-e.html" class="nav-link">E. Raíces</a>
+  <a href="escenario-f.html" class="nav-link">F. Mal Condicionados</a>
+  <a href="escenario-g.html" class="nav-link">G. Difusión Social</a>
+  <div class="sidebar-footer">Desafío Final — Métodos Numéricos<br/>Simulación de Crisis · 2025</div>
+</nav>
+
+<div class="page-wrap">
+<main class="main">
+
+  <div class="section-header">
+    <h1 class="section-title">Escenario D: Costo acumulado y pérdida del poder adquisitivo</h1>
+  </div>
+
+  <div class="info-row">
+    <span class="info-badge badge-purple">Regla del Trapecio</span>
+    <span class="info-badge badge-purple">Simpson 1/3</span>
+    <span class="info-badge badge-purple">Simpson 3/8</span>
+  </div>
+
+  <div class="context-box">
+    <p><strong>Contexto real:</strong> En una crisis inflacionaria, el precio de la canasta básica aumenta con el tiempo. El gasto acumulado mensual es el área bajo la curva de precios <strong>p(t)</strong> entre t=0 y t=días. La pérdida del poder adquisitivo se calcula comparando el gasto real con el que se tendría si los precios se mantuvieran constantes en el valor inicial.</p>
+    <p><strong>Preguntas que responde:</strong> ¿Cuánto gastó la familia en el mes? ¿Cuánto gastaría sin inflación? ¿Cuál es la pérdida de poder adquisitivo? ¿Qué método de integración es más preciso? ¿Qué producto afectó más al gasto? Seleccione un método, ajuste los parámetros y ejecute para ver el proceso numérico detallado paso a paso.</p>
+  </div>
+
+  <!-- Panel de parámetros -->
+  <div class="card-grid">
+    <div class="card">
+      <div class="result-title">📊 Parámetros de la canasta</div>
+      <div class="form-group">
+        <label class="form-label">Precio inicial (Bs/día)</label>
+        <input type="number" class="form-input" id="precioInicial" value="80" step="5" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Precio final (Bs/día)</label>
+        <input type="number" class="form-input" id="precioFinal" value="120" step="5" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Días del mes</label>
+        <input type="number" class="form-input" id="dias" value="30" step="1" min="2">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ingreso mensual (Bs)</label>
+        <input type="number" class="form-input" id="ingreso" value="3000" step="100" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo de función de precios</label>
+        <select class="form-select" id="funcionTipo">
+          <option value="lineal">Lineal (crecimiento constante)</option>
+          <option value="exponencial">Exponencial (inflación acelerada)</option>
+          <option value="cuadratica">Cuadrática</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="result-title">⚙️ Configuración de integración</div>
+      <div class="form-group">
+        <label class="form-label">Número de subintervalos (n)</label>
+        <input type="number" class="form-input" id="nSub" value="30" step="1" min="2" max="500">
+        <div class="result-note" style="font-size:0.7rem; margin-top:0.25rem;">Simpson 1/3 requiere n par; Simpson 3/8 requiere n múltiplo de 3.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Método de integración</label>
+        <div class="radio-group">
+          <label><input type="radio" name="method" value="trapecio" checked> Trapecio</label>
+          <label><input type="radio" name="method" value="simpson13"> Simpson 1/3</label>
+          <label><input type="radio" name="method" value="simpson38"> Simpson 3/8</label>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="runBtn">▶ Calcular gasto acumulado</button>
+      </div>
+      <div id="loading" class="loading-spinner" style="display:none"></div>
+      <div id="errorMsg" class="error-message" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Resultados resumen -->
+  <div class="card-grid" style="margin-top: var(--gap)">
+    <div class="card">
+      <div class="result-title">💰 Resultados financieros</div>
+      <div id="financialResults" class="result-panel">
+        <div>Método: <span id="selectedMethodLabel">—</span></div>
+        <div>Gasto total: <span id="gastoTotal" class="result-value" style="font-size:1rem;">—</span> Bs</div>
+        <div>Gasto sin inflación: <span id="gastoConstante" class="result-value" style="font-size:1rem;">—</span> Bs</div>
+        <div>Pérdida poder adquisitivo: <span id="perdida" class="result-value" style="font-size:1rem; color:var(--neon-pink);">—</span> Bs</div>
+        <div>% del ingreso destinado: <span id="porcIngreso">—</span>%</div>
+      </div>
+      <div id="algorithmExplanation" class="math-explanation">
+        <strong>📐 Explicación del algoritmo:</strong> Seleccione un método y ejecute para ver la descripción matemática y los pasos numéricos.
+      </div>
+    </div>
+    <div class="card">
+      <div class="result-title">📈 Curva de precios p(t)</div>
+      <div class="chart-wrap">
+        <canvas id="chart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de proceso numérico paso a paso (detallada) -->
+  <div style="margin-top: var(--gap)">
+    <div class="result-title">📋 Proceso numérico paso a paso</div>
+    <div class="table-wrap">
+      <table id="processTable">
+        <thead id="processHeader"><tr><th>Paso / Subintervalo</th><th>Valor / Descripción numérica</th></tr></thead>
+        <tbody id="processBody"><tr><td colspan="2" style="text-align:center">Seleccione un método y ejecute</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ANÁLISIS COMPLETO (específico para cada método y datos) -->
+  <div class="analysis-box" id="fullAnalysis">
+    <strong>🔍 ANÁLISIS COMPLETO</strong><br/>
+    <em>Los resultados detallados aparecerán aquí después de ejecutar la integración.</em>
+  </div>
+
+  <footer class="footer">
+    <p>SimNum — Escenario D: Integración numérica | Métodos para cálculo de gasto acumulado</p>
+  </footer>
+</main>
+</div>
+
+<script>
+  // ==================== ESCENARIO D: INTEGRACIÓN NUMÉRICA (VERSIÓN DETALLADA) ====================
+  (function() {
+    // Función de precios según tipo seleccionado
+    function priceFunction(t, params) {
+      const { precioInicial, precioFinal, dias, tipo } = params;
+      if (tipo === 'lineal') {
+        return precioInicial + (precioFinal - precioInicial) * (t / dias);
+      } else if (tipo === 'exponencial') {
+        if (precioInicial <= 0) return precioFinal;
+        const k = Math.log(precioFinal / precioInicial) / dias;
+        return precioInicial * Math.exp(k * t);
+      } else { // cuadrática: p(t) = a*t² + c, con p(0)=precioInicial, p(dias)=precioFinal
+        const c = precioInicial;
+        const a = (precioFinal - precioInicial) / (dias * dias);
+        return a * t * t + c;
+      }
+    }
+
+    // ---------- MÉTODO DEL TRAPECIO (detallado) ----------
+    function trapecioSteps(params) {
+      const { a, b, n, precioInicial, precioFinal, dias, tipo } = params;
+      const h = (b - a) / n;
+      const steps = [];
+      steps.push({ step: `1. Cálculo del paso h`, value: `h = (${b} - ${a}) / ${n} = ${h.toFixed(6)}` });
+      steps.push({ step: `2. Evaluación de la función en los nodos xᵢ = a + i·h`, value: '' });
+      const x = [];
+      const fx = [];
+      for (let i = 0; i <= n; i++) {
+        x[i] = a + i * h;
+        fx[i] = priceFunction(x[i], { precioInicial, precioFinal, dias, tipo });
+        steps.push({ step: `   i = ${i}`, value: `x[${i}] = ${x[i].toFixed(4)}, f(x[${i}]) = ${fx[i].toFixed(6)}` });
+      }
+      steps.push({ step: `3. Suma de los valores interiores (i=1 a ${n-1})`, value: '' });
+      let sumaInterior = 0;
+      for (let i = 1; i < n; i++) {
+        sumaInterior += fx[i];
+        if (i <= 5 || i >= n-5 || n <= 12) {
+          steps.push({ step: `   f(x[${i}]) = ${fx[i].toFixed(6)}`, value: `acumulado parcial = ${sumaInterior.toFixed(6)}` });
+        } else if (i === 6) {
+          steps.push({ step: `   ...`, value: `(se omiten ${n-12} términos intermedios)` });
+        }
+      }
+      const sumaTotal = fx[0] + fx[n] + 2 * sumaInterior;
+      steps.push({ step: `4. Aplicación de la fórmula del trapecio compuesta`, value: `∫ ≈ h/2 · [f₀ + 2·Σfᵢ + fₙ]` });
+      steps.push({ step: `   f₀ = ${fx[0].toFixed(6)}`, value: `fₙ = ${fx[n].toFixed(6)}` });
+      steps.push({ step: `   2·Σfᵢ = 2 × ${sumaInterior.toFixed(6)} = ${(2*sumaInterior).toFixed(6)}`, value: '' });
+      steps.push({ step: `   Suma = ${fx[0].toFixed(6)} + ${(2*sumaInterior).toFixed(6)} + ${fx[n].toFixed(6)} = ${sumaTotal.toFixed(6)}`, value: '' });
+      const integral = (h / 2) * sumaTotal;
+      steps.push({ step: `5. Resultado de la integral`, value: `I = (${h.toFixed(6)}/2) × ${sumaTotal.toFixed(6)} = ${integral.toFixed(6)}` });
+      return { integral, steps };
+    }
+
+    // ---------- MÉTODO DE SIMPSON 1/3 (detallado) ----------
+    function simpson13Steps(params) {
+      const { a, b, n, precioInicial, precioFinal, dias, tipo } = params;
+      if (n % 2 !== 0) throw new Error('Simpson 1/3 requiere n par');
+      const h = (b - a) / n;
+      const steps = [];
+      steps.push({ step: `1. Cálculo del paso h`, value: `h = (${b} - ${a}) / ${n} = ${h.toFixed(6)}` });
+      steps.push({ step: `2. Evaluación de la función en los nodos xᵢ = a + i·h`, value: '' });
+      const x = [];
+      const fx = [];
+      for (let i = 0; i <= n; i++) {
+        x[i] = a + i * h;
+        fx[i] = priceFunction(x[i], { precioInicial, precioFinal, dias, tipo });
+        steps.push({ step: `   i = ${i}`, value: `x[${i}] = ${x[i].toFixed(4)}, f(x[${i}]) = ${fx[i].toFixed(6)}` });
+      }
+      steps.push({ step: `3. Separación en índices pares e impares (interiores)`, value: '' });
+      let sumImpar = 0, sumPar = 0;
+      for (let i = 1; i < n; i++) {
+        if (i % 2 === 1) {
+          sumImpar += fx[i];
+          if (i <= 7 || i >= n-7 || n <= 16) {
+            steps.push({ step: `   impar i=${i}`, value: `f(x[${i}]) = ${fx[i].toFixed(6)}, suma impares = ${sumImpar.toFixed(6)}` });
+          }
+        } else {
+          sumPar += fx[i];
+          if (i <= 7 || i >= n-7 || n <= 16) {
+            steps.push({ step: `   par i=${i}`, value: `f(x[${i}]) = ${fx[i].toFixed(6)}, suma pares = ${sumPar.toFixed(6)}` });
+          }
+        }
+      }
+      steps.push({ step: `   Suma total de impares (4·Σ)`, value: `4 × ${sumImpar.toFixed(6)} = ${(4*sumImpar).toFixed(6)}` });
+      steps.push({ step: `   Suma total de pares (2·Σ)`, value: `2 × ${sumPar.toFixed(6)} = ${(2*sumPar).toFixed(6)}` });
+      const total = fx[0] + 4*sumImpar + 2*sumPar + fx[n];
+      steps.push({ step: `4. Aplicación de la fórmula de Simpson 1/3 compuesta`, value: `∫ ≈ h/3 · [f₀ + 4·Σf_impar + 2·Σf_par + fₙ]` });
+      steps.push({ step: `   f₀ = ${fx[0].toFixed(6)}`, value: `fₙ = ${fx[n].toFixed(6)}` });
+      steps.push({ step: `   Suma = ${fx[0].toFixed(6)} + ${(4*sumImpar).toFixed(6)} + ${(2*sumPar).toFixed(6)} + ${fx[n].toFixed(6)} = ${total.toFixed(6)}`, value: '' });
+      const integral = (h / 3) * total;
+      steps.push({ step: `5. Resultado de la integral`, value: `I = (${h.toFixed(6)}/3) × ${total.toFixed(6)} = ${integral.toFixed(6)}` });
+      return { integral, steps };
+    }
+
+    // ---------- MÉTODO DE SIMPSON 3/8 (detallado) ----------
+    function simpson38Steps(params) {
+      const { a, b, n, precioInicial, precioFinal, dias, tipo } = params;
+      if (n % 3 !== 0) throw new Error('Simpson 3/8 requiere n múltiplo de 3');
+      const h = (b - a) / n;
+      const steps = [];
+      steps.push({ step: `1. Cálculo del paso h`, value: `h = (${b} - ${a}) / ${n} = ${h.toFixed(6)}` });
+      steps.push({ step: `2. Evaluación de la función en los nodos xᵢ = a + i·h`, value: '' });
+      const x = [];
+      const fx = [];
+      for (let i = 0; i <= n; i++) {
+        x[i] = a + i * h;
+        fx[i] = priceFunction(x[i], { precioInicial, precioFinal, dias, tipo });
+        steps.push({ step: `   i = ${i}`, value: `x[${i}] = ${x[i].toFixed(4)}, f(x[${i}]) = ${fx[i].toFixed(6)}` });
+      }
+      steps.push({ step: `3. Clasificación de índices según residuo módulo 3`, value: '' });
+      let sum1 = 0, sum2 = 0, sum3 = 0; // sum1: i%3==1, sum2: i%3==2, sum3: i%3==0 (interiores)
+      for (let i = 1; i < n; i++) {
+        if (i % 3 === 1) {
+          sum1 += fx[i];
+          if (i <= 7 || i >= n-7 || n <= 16) steps.push({ step: `   residuo 1, i=${i}`, value: `f = ${fx[i].toFixed(6)}, acum1 = ${sum1.toFixed(6)}` });
+        } else if (i % 3 === 2) {
+          sum2 += fx[i];
+          if (i <= 7 || i >= n-7 || n <= 16) steps.push({ step: `   residuo 2, i=${i}`, value: `f = ${fx[i].toFixed(6)}, acum2 = ${sum2.toFixed(6)}` });
+        } else {
+          sum3 += fx[i];
+          if (i <= 7 || i >= n-7 || n <= 16) steps.push({ step: `   residuo 0 (interior múltiplo de 3), i=${i}`, value: `f = ${fx[i].toFixed(6)}, acum3 = ${sum3.toFixed(6)}` });
+        }
+      }
+      steps.push({ step: `   Suma para coeficiente 3 (grupo 1)`, value: `3 × ${sum1.toFixed(6)} = ${(3*sum1).toFixed(6)}` });
+      steps.push({ step: `   Suma para coeficiente 3 (grupo 2)`, value: `3 × ${sum2.toFixed(6)} = ${(3*sum2).toFixed(6)}` });
+      steps.push({ step: `   Suma para coeficiente 2 (grupo 3)`, value: `2 × ${sum3.toFixed(6)} = ${(2*sum3).toFixed(6)}` });
+      const total = fx[0] + 3*sum1 + 3*sum2 + 2*sum3 + fx[n];
+      steps.push({ step: `4. Aplicación de la fórmula de Simpson 3/8 compuesta`, value: `∫ ≈ (3h/8) · [f₀ + 3·Σ₁ + 3·Σ₂ + 2·Σ₃ + fₙ]` });
+      steps.push({ step: `   f₀ = ${fx[0].toFixed(6)}`, value: `fₙ = ${fx[n].toFixed(6)}` });
+      steps.push({ step: `   Suma = ${fx[0].toFixed(6)} + ${(3*sum1).toFixed(6)} + ${(3*sum2).toFixed(6)} + ${(2*sum3).toFixed(6)} + ${fx[n].toFixed(6)} = ${total.toFixed(6)}`, value: '' });
+      const integral = (3 * h / 8) * total;
+      steps.push({ step: `5. Resultado de la integral`, value: `I = (3×${h.toFixed(6)}/8) × ${total.toFixed(6)} = ${integral.toFixed(6)}` });
+      return { integral, steps };
+    }
+
+    // ---------- Gráfico ----------
+    let currentChart = null;
+    function plotFunction(params) {
+      const { a, b, precioInicial, precioFinal, dias, tipo } = params;
+      const numPoints = 200;
+      const xs = [];
+      const ys = [];
+      for (let i = 0; i <= numPoints; i++) {
+        const x = a + (b - a) * i / numPoints;
+        xs.push(x);
+        ys.push(priceFunction(x, { precioInicial, precioFinal, dias, tipo }));
+      }
+      if (currentChart) currentChart.destroy();
+      const ctx = document.getElementById('chart').getContext('2d');
+      currentChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          datasets: [
+            { label: 'Precio p(t) (Bs/día)', data: ys.map((y,i) => ({ x: xs[i], y: y })), borderColor: '#b060ff', backgroundColor: 'rgba(176,96,255,0.1)', fill: true, tension: 0.2, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: { x: { title: { display: true, text: 'Días' }, type: 'linear' }, y: { title: { display: true, text: 'Precio (Bs)' }, beginAtZero: true } },
+          plugins: { tooltip: { mode: 'index' }, legend: { position: 'top' } }
+        }
+      });
+    }
+
+    // ---------- Actualizar UI con análisis completo específico ----------
+    function updateUI(method, integral, steps, params, gastoConstante, perdida, ingreso, porcIngreso) {
+      const methodNames = { trapecio: 'Regla del Trapecio', simpson13: 'Simpson 1/3', simpson38: 'Simpson 3/8' };
+      document.getElementById('selectedMethodLabel').innerText = methodNames[method];
+      document.getElementById('gastoTotal').innerHTML = integral.toFixed(2) + ' Bs';
+      document.getElementById('gastoConstante').innerHTML = gastoConstante.toFixed(2) + ' Bs';
+      document.getElementById('perdida').innerHTML = perdida.toFixed(2) + ' Bs';
+      document.getElementById('porcIngreso').innerHTML = ((integral / ingreso) * 100).toFixed(1) + '%';
+
+      // Mostrar tabla de pasos
+      const tbody = document.getElementById('processBody');
+      tbody.innerHTML = '';
+      for (let step of steps) {
+        const row = tbody.insertRow();
+        row.insertCell(0).innerHTML = step.step;
+        row.insertCell(1).innerHTML = step.value;
+      }
+
+      // Explicación del algoritmo (detallada según método)
+      let algoText = '';
+      if (method === 'trapecio') {
+        algoText = 'Regla del Trapecio compuesta: aproxima el área mediante trapecios en cada subintervalo. Error de truncamiento O(h²). Es simple pero poco preciso si la función tiene mucha curvatura.';
+      } else if (method === 'simpson13') {
+        algoText = 'Regla de Simpson 1/3 compuesta: ajusta una parábola cada dos subintervalos (tres puntos). Error O(h⁴). Es mucho más preciso que el trapecio para funciones suaves. Requiere n par.';
+      } else {
+        algoText = 'Regla de Simpson 3/8 compuesta: ajusta una cúbica cada tres subintervalos (cuatro puntos). Error O(h⁴). Precisión similar a Simpson 1/3, pero útil cuando n es múltiplo de 3.';
+      }
+      document.getElementById('algorithmExplanation').innerHTML = `<strong>📐 Algoritmo (${methodNames[method]}):</strong><br/>${algoText}<br/>Los pasos numéricos se detallan en la tabla superior.`;
+
+      // ---------- ANÁLISIS COMPLETO (específico para este método y estos datos) ----------
+      const tipoTexto = params.tipo === 'lineal' ? 'lineal' : (params.tipo === 'exponencial' ? 'exponencial' : 'cuadrática');
+      const aumentoPct = ((params.precioFinal - params.precioInicial) / params.precioInicial * 100).toFixed(1);
+      const errorOrder = (method === 'trapecio') ? 'O(h²)' : 'O(h⁴)';
+      let metodoPrecision = '';
+      let limitacionesMetodo = '';
+      if (method === 'trapecio') {
+        metodoPrecision = `El método del Trapecio tiene error de orden ${errorOrder}. Para h = ${(params.b-params.a)/params.n}, el error esperado es aproximadamente proporcional a h². Es adecuado para funciones casi lineales, pero puede ser inexacto si la curvatura es grande.`;
+        limitacionesMetodo = 'Limitaciones específicas del Trapecio: - Error de truncamiento grande si la función es muy curva. - Requiere muchos subintervalos para buena precisión. - No es adecuado para funciones con derivadas altas.';
+      } else if (method === 'simpson13') {
+        metodoPrecision = `Simpson 1/3 tiene error de orden ${errorOrder}, mucho menor que el trapecio para funciones suaves. Para h = ${(params.b-params.a)/params.n}, el error es proporcional a h⁴. Es muy preciso incluso con pocos subintervalos.`;
+        limitacionesMetodo = 'Limitaciones específicas de Simpson 1/3: - Requiere n par, lo que puede ser restrictivo. - Asume que la función es suave (derivada cuarta continua). - No es adecuado para funciones con discontinuidades o picos.';
+      } else {
+        metodoPrecision = `Simpson 3/8 tiene error de orden ${errorOrder} (igual que Simpson 1/3). Su precisión es comparable, pero requiere n múltiplo de 3. Es útil cuando se dispone de un número de intervalos divisible por 3.`;
+        limitacionesMetodo = 'Limitaciones específicas de Simpson 3/8: - Requiere n múltiplo de 3, lo que puede ser más restrictivo que Simpson 1/3. - También asume suavidad de la función. - Ligeramente más costoso computacionalmente.';
+      }
+      const porcentajeIngreso = (integral / ingreso * 100).toFixed(1);
+      const analisisHTML = `
+        <strong>🔍 ANÁLISIS COMPLETO DE LA SIMULACIÓN (${methodNames[method]})</strong><br/><br/>
+        <strong>📌 Parámetros ingresados:</strong><br/>
+        • Precio inicial: ${params.precioInicial} Bs/día<br/>
+        • Precio final: ${params.precioFinal} Bs/día (aumento del ${aumentoPct}%)<br/>
+        • Días del mes: ${params.dias}<br/>
+        • Ingreso mensual: ${ingreso} Bs<br/>
+        • Tipo de función: ${tipoTexto}<br/>
+        • Número de subintervalos: n = ${params.n}<br/>
+        • Paso de integración: h = ${((params.b-params.a)/params.n).toFixed(6)}<br/><br/>
+        <strong>💰 Gasto total en el mes:</strong> ${integral.toFixed(2)} Bs<br/>
+        <strong>📉 Gasto sin inflación (precio constante = ${params.precioInicial} Bs/día):</strong> ${gastoConstante.toFixed(2)} Bs<br/>
+        <strong>📊 Pérdida del poder adquisitivo:</strong> ${perdida.toFixed(2)} Bs (equivale a un ${((perdida/gastoConstante)*100).toFixed(1)}% más de gasto)<br/>
+        <strong>🏠 Porcentaje del ingreso destinado a la canasta:</strong> ${porcentajeIngreso}%<br/><br/>
+        <strong>❓ Respuestas a las preguntas del desafío:</strong><br/>
+        • <strong>¿Cuánto gastó la familia durante el mes?</strong> ${integral.toFixed(2)} Bs.<br/>
+        • <strong>¿Cuánto hubiera gastado si los precios no subían?</strong> ${gastoConstante.toFixed(2)} Bs.<br/>
+        • <strong>¿Cuál fue la pérdida aproximada del poder adquisitivo?</strong> ${perdida.toFixed(2)} Bs.<br/>
+        • <strong>¿Qué método de integración fue más preciso?</strong> ${metodoPrecision}<br/>
+        • <strong>¿Qué producto afectó más al gasto mensual?</strong> La canasta completa (modelo agregado). El aumento del precio final influye directamente en el área bajo la curva.<br/><br/>
+        <strong>⚠️ Limitaciones del modelo (${methodNames[method]}):</strong><br/>
+        ${limitacionesMetodo}<br/>
+        • <strong>Limitaciones generales del escenario:</strong> Se asume que la familia compra exactamente la misma canasta cada día, sin sustitución de productos. La función de precios es teórica; en la realidad los precios pueden tener fluctuaciones no modeladas. Además, el ingreso se considera fijo, cuando podría haber ajustes.<br/><br/>
+        <strong>📊 Conclusión del escenario:</strong> La integración numérica permite cuantificar el impacto de la inflación en el presupuesto familiar. Para una función de precios suave, los métodos de Simpson (1/3 o 3/8) son significativamente más precisos que el Trapecio con el mismo número de subintervalos. Esta herramienta ayuda a visualizar la pérdida de poder adquisitivo y a tomar decisiones de ajuste en el consumo o ahorro.
+      `;
+      document.getElementById('fullAnalysis').innerHTML = analisisHTML;
+    }
+
+    // ---------- Evento principal ----------
+    document.getElementById('runBtn').addEventListener('click', () => {
+      const loading = document.getElementById('loading');
+      const errorDiv = document.getElementById('errorMsg');
+      loading.style.display = 'inline-block';
+      errorDiv.style.display = 'none';
+      setTimeout(() => {
+        try {
+          const precioInicial = parseFloat(document.getElementById('precioInicial').value);
+          const precioFinal = parseFloat(document.getElementById('precioFinal').value);
+          const dias = parseInt(document.getElementById('dias').value);
+          const ingreso = parseFloat(document.getElementById('ingreso').value);
+          const tipo = document.getElementById('funcionTipo').value;
+          let n = parseInt(document.getElementById('nSub').value);
+          const methodRadios = document.getElementsByName('method');
+          let selectedMethod = '';
+          for (let radio of methodRadios) if (radio.checked) { selectedMethod = radio.value; break; }
+          if (isNaN(precioInicial) || isNaN(precioFinal) || isNaN(dias) || isNaN(ingreso) || isNaN(n)) throw new Error('Complete todos los campos');
+          if (n < 2) throw new Error('n debe ser al menos 2');
+          if (selectedMethod === 'simpson13' && n % 2 !== 0) throw new Error('Para Simpson 1/3, n debe ser par');
+          if (selectedMethod === 'simpson38' && n % 3 !== 0) throw new Error('Para Simpson 3/8, n debe ser múltiplo de 3');
+          const params = { a: 0, b: dias, n, precioInicial, precioFinal, dias, tipo };
+          let result;
+          if (selectedMethod === 'trapecio') result = trapecioSteps(params);
+          else if (selectedMethod === 'simpson13') result = simpson13Steps(params);
+          else result = simpson38Steps(params);
+          const gastoConstante = precioInicial * dias;
+          const perdida = result.integral - gastoConstante;
+          const porcIngreso = (result.integral / ingreso) * 100;
+          updateUI(selectedMethod, result.integral, result.steps, params, gastoConstante, perdida, ingreso, porcIngreso);
+          plotFunction(params);
+        } catch (err) {
+          errorDiv.style.display = 'block';
+          errorDiv.innerText = `Error: ${err.message}`;
+        } finally {
+          loading.style.display = 'none';
+        }
+      }, 30);
+    });
+
+    // Gráfico inicial vacío
+    const ctx = document.getElementById('chart').getContext('2d');
+    currentChart = new Chart(ctx, { type: 'line', data: { datasets: [] }, options: { responsive: true } });
+  })();
+
+  // Hamburguesa
+  const hamburger = document.getElementById('hamburger');
+  const sidebar = document.getElementById('sidebar');
+  if (hamburger) hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => { if (window.innerWidth <= 900) sidebar.classList.remove('open'); });
+  });
+</script>
+</body>
+</html>

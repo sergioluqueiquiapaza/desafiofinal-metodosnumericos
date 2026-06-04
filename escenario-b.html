@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimNum — Escenario B: Vaciado crítico de reservas (EDO)</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ========== ESTILOS BASE (idénticos al proyecto) ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #07080d;
+      --surface:   #0e1018;
+      --card:      #13161f;
+      --border:    #1e2436;
+      --border2:   #2a334d;
+      --neon-yellow: #ffe033;
+      --neon-green:  #00f5a0;
+      --neon-pink:   #ff3dac;
+      --neon-blue:   #3db8ff;
+      --neon-purple: #b060ff;
+      --neon-orange: #ff6a2b;
+      --text:  #edf0f8;
+      --muted: #5a6480;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --radius: 10px;
+      --gap:    1.5rem;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #2a334d; border-radius: 3px; }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse 600px 400px at 10% 20%, rgba(255,224,51,.06) 0%, transparent 70%),
+                  radial-gradient(ellipse 500px 350px at 90% 70%, rgba(176,96,255,.07) 0%, transparent 70%),
+                  radial-gradient(ellipse 400px 300px at 50% 100%, rgba(0,245,160,.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .page-wrap { position: relative; z-index: 1; }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 240px;
+      height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 2rem 1.25rem;
+      z-index: 100;
+      overflow-y: auto;
+    }
+    .sidebar-logo {
+      font-family: var(--font-head);
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.25rem;
+    }
+    .sidebar-tagline {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      text-transform: uppercase;
+    }
+    .nav-section-label {
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin: 1.25rem 0 0.5rem;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.78rem;
+      transition: all .2s;
+      border: 1px solid transparent;
+    }
+    .nav-link:hover, .nav-link.active {
+      background: var(--card);
+      border-color: var(--border2);
+      color: var(--text);
+    }
+    .nav-link.active { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    /* Main */
+    .main {
+      margin-left: 240px;
+      min-height: 100vh;
+      padding: 2.5rem 2.5rem 4rem;
+    }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); transition: transform .25s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; padding: 1.25rem; padding-top: 4rem; }
+      .hamburger { display: flex; align-items: center; position: fixed; top: 1rem; left: 1rem; z-index: 200; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 0.5rem 0.65rem; cursor: pointer; color: var(--text); font-size: 1.1rem; }
+    }
+    .hamburger { display: none; }
+
+    .section {
+      margin-bottom: 3rem;
+      scroll-margin-top: 2rem;
+    }
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border2);
+    }
+    .section-title {
+      font-family: var(--font-head);
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: var(--gap);
+    }
+    .context-box {
+      background: rgba(61,184,255,.05);
+      border: 1px solid rgba(61,184,255,.2);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.85rem;
+      color: #a8c8e8;
+    }
+    .info-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      padding: 0.2rem 0.65rem;
+      border-radius: 20px;
+      border: 1px solid;
+      margin-right: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .badge-green { color: var(--neon-green); border-color: rgba(0,245,160,.5); background: rgba(0,245,160,.1); }
+    .form-group { margin-bottom: 1rem; }
+    .form-label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+    .form-input, .form-select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      padding: 0.55rem 0.85rem;
+    }
+    .radio-group {
+      display: flex;
+      gap: 1.5rem;
+      margin-top: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .radio-group label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.25rem;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all .18s;
+      text-transform: uppercase;
+    }
+    .btn-primary {
+      background: var(--neon-yellow);
+      color: #0a0800;
+      box-shadow: 0 0 16px rgba(255,224,51,.3);
+    }
+    .btn-primary:hover {
+      background: #ffea66;
+      transform: translateY(-1px);
+    }
+    .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    .result-panel {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    .result-title {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    .result-value {
+      font-family: var(--font-head);
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--neon-yellow);
+    }
+    .table-wrap { overflow-x: auto; margin-top: 1rem; border: 1px solid var(--border2); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+    th { padding: 0.65rem 1rem; text-align: left; font-size: 0.6rem; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border2); }
+    td { padding: 0.5rem 1rem; border-bottom: 1px solid rgba(30,36,54,.7); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; color: var(--neon-green); }
+    .chart-wrap { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; }
+    .interpretation-box {
+      background: rgba(0,245,160,.05);
+      border-left: 3px solid var(--neon-green);
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-top: 1rem;
+      font-size: 0.85rem;
+    }
+    .math-explanation {
+      background: rgba(176,96,255,.05);
+      border-left: 3px solid var(--neon-purple);
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-top: 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+    .analysis-box {
+      background: rgba(255,224,51,.05);
+      border-left: 3px solid var(--neon-yellow);
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-top: 1rem;
+    }
+    .footer {
+      margin-top: 3rem;
+      padding: 1.5rem 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .loading-spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,224,51,.25);
+      border-top-color: var(--neon-yellow);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      margin-right: 0.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-message {
+      background: rgba(255,61,172,.15);
+      border-left: 3px solid var(--neon-pink);
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius);
+      color: var(--neon-pink);
+      font-size: 0.75rem;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">SimNum</div>
+  <div class="sidebar-tagline">Métodos Numéricos · Crisis Simulada</div>
+  <span class="nav-section-label">Navegación</span>
+  <a href="index.html" class="nav-link">⬡ Inicio</a>
+  <a href="escenario-a.html" class="nav-link">A. Sistemas Lineales</a>
+  <a href="escenario-b.html" class="nav-link active">B. EDO (Reservas)</a>
+  <a href="escenario-c.html" class="nav-link">C. Interpolación</a>
+  <a href="escenario-d.html" class="nav-link">D. Integración</a>
+  <a href="escenario-e.html" class="nav-link">E. Raíces</a>
+  <a href="escenario-f.html" class="nav-link">F. Mal Condicionados</a>
+  <a href="escenario-g.html" class="nav-link">G. Difusión Social</a>
+  <div class="sidebar-footer">Desafío Final — Métodos Numéricos<br/>Simulación de Crisis · 2025</div>
+</nav>
+
+<div class="page-wrap">
+<main class="main">
+
+  <div class="section-header">
+    <h1 class="section-title">Escenario B: Vaciado crítico de reservas de carburantes</h1>
+  </div>
+
+  <div class="info-row">
+    <span class="info-badge badge-green">Euler</span>
+    <span class="info-badge badge-green">Heun</span>
+    <span class="info-badge badge-green">Runge-Kutta 4 (RK4)</span>
+  </div>
+
+  <div class="context-box">
+    <p><strong>Contexto real:</strong> Durante una crisis de carburantes, las reservas en una planta disminuyen por el aumento de la demanda (pánico) o la reducción del abastecimiento. El modelo R'(t) = entrada – consumo permite simular el vaciado y predecir cuándo se alcanza un nivel crítico (R=0).</p>
+    <p><strong>Preguntas que responde esta simulación:</strong> ¿En cuántos días la reserva llega a un nivel crítico? ¿Qué pasa si aumenta el consumo diario? ¿Qué pasa si se reduce el abastecimiento? ¿Qué método da una aproximación más estable? ¿Cuál es la diferencia entre Euler, Heun y RK4? Seleccione un método, ajuste los parámetros y ejecute la simulación para ver su tabla de evolución paso a paso y el análisis completo.</p>
+  </div>
+
+  <!-- Formulario -->
+  <div class="card-grid">
+    <div class="card">
+      <div class="result-title">📊 Parámetros de la reserva</div>
+      <div class="form-group">
+        <label class="form-label">Reserva inicial R₀ (miles de litros)</label>
+        <input type="number" class="form-input" id="R0" value="500" step="10">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Entrada diaria (miles de litros/día)</label>
+        <input type="number" class="form-input" id="entrada" value="80" step="5">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Consumo base (miles de litros/día)</label>
+        <input type="number" class="form-input" id="consumoBase" value="120" step="5">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Factor de pánico (multiplicador del consumo)</label>
+        <input type="number" class="form-input" id="panico" value="1.0" step="0.1" min="0.5" max="3.0">
+      </div>
+    </div>
+    <div class="card">
+      <div class="result-title">⚙️ Configuración de la simulación</div>
+      <div class="form-group">
+        <label class="form-label">Tiempo total (días)</label>
+        <input type="number" class="form-input" id="T" value="30" step="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Paso de integración h (días)</label>
+        <input type="number" class="form-input" id="h" value="1.0" step="0.1" min="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Seleccione el método numérico</label>
+        <div class="radio-group">
+          <label><input type="radio" name="method" value="euler" checked> Euler</label>
+          <label><input type="radio" name="method" value="heun"> Heun</label>
+          <label><input type="radio" name="method" value="rk4"> Runge-Kutta 4 (RK4)</label>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="runBtn">▶ Simular vaciado</button>
+      </div>
+      <div id="loading" class="loading-spinner" style="display:none"></div>
+      <div id="errorMsg" class="error-message" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Resultados: día de vaciado crítico y gráfico -->
+  <div class="card-grid" style="margin-top: var(--gap)">
+    <div class="card">
+      <div class="result-title">⏱️ Día de vaciado crítico (R ≤ 0)</div>
+      <div id="criticalDay" class="result-panel">
+        <div>Método seleccionado: <span id="selectedMethod">—</span></div>
+        <div>Día crítico: <span id="critValue">—</span></div>
+      </div>
+      <div id="algorithmExplanation" class="math-explanation">
+        <strong>📐 Explicación del algoritmo:</strong> Seleccione un método y ejecute para ver la descripción matemática y los pasos.
+      </div>
+    </div>
+    <div class="card">
+      <div class="result-title">📈 Evolución de la reserva R(t)</div>
+      <div class="chart-wrap">
+        <canvas id="chart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de evolución paso a paso (específica del método) -->
+  <div style="margin-top: var(--gap)">
+    <div class="result-title">📋 Tabla de evolución paso a paso</div>
+    <div class="table-wrap">
+      <table id="dataTable">
+        <thead>
+          <tr id="tableHeader">
+            <th>Paso</th>
+            <th>t (días)</th>
+            <th>R (miles de litros)</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="3" style="text-align:center">Seleccione un método y ejecute</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ANÁLISIS COMPLETO (responde a todas las preguntas) -->
+  <div class="analysis-box" id="fullAnalysis">
+    <strong>🔍 ANÁLISIS COMPLETO DE LA SIMULACIÓN</strong><br/>
+    <em>Los resultados detallados aparecerán aquí después de ejecutar la simulación.</em>
+  </div>
+
+  <footer class="footer">
+    <p>SimNum — Escenario B: Vaciado de reservas | Métodos numéricos para EDO</p>
+  </footer>
+</main>
+</div>
+
+<script>
+  // ==================== LÓGICA COMPLETA DEL ESCENARIO B (INDIVIDUAL POR MÉTODO) ====================
+  (function() {
+    // Definición de la EDO: dR/dt = entrada - consumo
+    function f(R, t, entrada, consumo) {
+      return entrada - consumo;
+    }
+
+    // Método de Euler (devuelve arrays de t, R y también paso a paso con detalles)
+    function euler(R0, t0, tf, h, entrada, consumo) {
+      const n = Math.ceil((tf - t0) / h);
+      const t = Array(n+1);
+      const R = Array(n+1);
+      t[0] = t0;
+      R[0] = R0;
+      const steps = [{ step: 0, t: t0, R: R0 }];
+      for (let i = 0; i < n; i++) {
+        const slope = f(R[i], t[i], entrada, consumo);
+        R[i+1] = R[i] + h * slope;
+        t[i+1] = t[i] + h;
+        if (R[i+1] < 0) R[i+1] = 0;
+        steps.push({ step: i+1, t: t[i+1], R: R[i+1] });
+      }
+      return { t, R, steps };
+    }
+
+    // Método de Heun (predictor-corrector)
+    function heun(R0, t0, tf, h, entrada, consumo) {
+      const n = Math.ceil((tf - t0) / h);
+      const t = Array(n+1);
+      const R = Array(n+1);
+      t[0] = t0;
+      R[0] = R0;
+      const steps = [{ step: 0, t: t0, R: R0 }];
+      for (let i = 0; i < n; i++) {
+        const slope1 = f(R[i], t[i], entrada, consumo);
+        const R_pred = R[i] + h * slope1;
+        const slope2 = f(R_pred, t[i] + h, entrada, consumo);
+        R[i+1] = R[i] + (h/2) * (slope1 + slope2);
+        t[i+1] = t[i] + h;
+        if (R[i+1] < 0) R[i+1] = 0;
+        steps.push({ step: i+1, t: t[i+1], R: R[i+1] });
+      }
+      return { t, R, steps };
+    }
+
+    // Método de Runge-Kutta 4
+    function rk4(R0, t0, tf, h, entrada, consumo) {
+      const n = Math.ceil((tf - t0) / h);
+      const t = Array(n+1);
+      const R = Array(n+1);
+      t[0] = t0;
+      R[0] = R0;
+      const steps = [{ step: 0, t: t0, R: R0 }];
+      for (let i = 0; i < n; i++) {
+        const k1 = f(R[i], t[i], entrada, consumo);
+        const k2 = f(R[i] + h/2 * k1, t[i] + h/2, entrada, consumo);
+        const k3 = f(R[i] + h/2 * k2, t[i] + h/2, entrada, consumo);
+        const k4 = f(R[i] + h * k3, t[i] + h, entrada, consumo);
+        R[i+1] = R[i] + (h/6) * (k1 + 2*k2 + 2*k3 + k4);
+        t[i+1] = t[i] + h;
+        if (R[i+1] < 0) R[i+1] = 0;
+        steps.push({ step: i+1, t: t[i+1], R: R[i+1] });
+      }
+      return { t, R, steps };
+    }
+
+    // Encontrar día de vaciado (cuando R cruza a cero)
+    function findCriticalDay(tArray, RArray) {
+      for (let i = 0; i < tArray.length; i++) {
+        if (RArray[i] <= 0) return tArray[i];
+      }
+      return null;
+    }
+
+    let currentChart = null;
+
+    function updateUI(method, result, params) {
+      const { R0, entrada, consumoBase, panico, T, h } = params;
+      const consumo = consumoBase * panico;
+      const criticalDay = findCriticalDay(result.t, result.R);
+      
+      // Mostrar día crítico
+      document.getElementById('selectedMethod').innerText = method;
+      document.getElementById('critValue').innerText = criticalDay !== null ? criticalDay.toFixed(4) : "Nunca se vacía";
+      
+      // Tabla de evolución (todos los pasos)
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+      // Mostrar todos los pasos (o cada cierto número si son muchos, pero por claridad se muestran todos)
+      for (let i = 0; i < result.steps.length; i++) {
+        const step = result.steps[i];
+        const row = tbody.insertRow();
+        row.insertCell(0).innerText = step.step;
+        row.insertCell(1).innerText = step.t.toFixed(4);
+        row.insertCell(2).innerText = step.R.toFixed(4);
+      }
+      
+      // Gráfico
+      if (currentChart) currentChart.destroy();
+      const ctx = document.getElementById('chart').getContext('2d');
+      let borderColor = '#ffe033';
+      if (method === 'Heun') borderColor = '#3db8ff';
+      if (method === 'RK4') borderColor = '#00f5a0';
+      currentChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: result.t.map(t => t.toFixed(2)),
+          datasets: [{ label: `Reserva R(t) - ${method}`, data: result.R, borderColor: borderColor, backgroundColor: 'transparent', tension: 0.1, pointRadius: 2 }]
+        },
+        options: {
+          responsive: true,
+          plugins: { tooltip: { mode: 'index' }, legend: { position: 'top' } },
+          scales: { y: { title: { display: true, text: 'Reserva (miles de litros)' }, beginAtZero: true },
+                    x: { title: { display: true, text: 'Tiempo (días)' } } }
+        }
+      });
+      
+      // Explicación del algoritmo (detallada según método)
+      let algoText = '';
+      let methodDescription = '';
+      if (method === 'Euler') {
+        methodDescription = 'Método de Euler (primer orden): R_{n+1} = R_n + h·f(t_n, R_n). Error de truncamiento O(h).';
+        algoText = `Fórmula de recurrencia: R_{n+1} = R_n + h · (entrada - consumo). En cada paso se usa la pendiente al inicio del intervalo.`;
+      } else if (method === 'Heun') {
+        methodDescription = 'Método de Heun (segundo orden): Predictor R* = R_n + h·f(t_n, R_n), luego corrector R_{n+1} = R_n + (h/2)[f(t_n,R_n)+f(t_{n+1},R*)]. Error O(h²).';
+        algoText = `Paso predictor-corrector: primero se estima R* con Euler, luego se promedia la pendiente inicial y la del punto predicho para mejorar la aproximación.`;
+      } else {
+        methodDescription = 'Método de Runge-Kutta 4 (cuarto orden): R_{n+1} = R_n + (h/6)(k1+2k2+2k3+k4), donde k1=f(t_n,R_n), k2=f(t_n+h/2, R_n+hk1/2), etc. Error O(h⁴).';
+        algoText = `Se calculan cuatro pendientes (k1 a k4) en diferentes puntos del intervalo y se promedian con pesos 1,2,2,1 para obtener una aproximación muy precisa.`;
+      }
+      document.getElementById('algorithmExplanation').innerHTML = `
+        <strong>📐 Explicación del algoritmo (${method}):</strong><br/>
+        ${methodDescription}<br/>
+        <strong>Pasos aplicados en esta simulación:</strong><br/>
+        ${algoText}<br/>
+        <strong>Detalle de la tabla:</strong> La tabla muestra el paso (número de iteración), el tiempo t y la reserva R calculada en cada paso con h = ${h}.
+      `;
+      
+      // Análisis completo
+      const isVaciado = consumo > entrada;
+      let vaciadoMsg = '';
+      if (isVaciado) vaciadoMsg = `El consumo total (${consumo.toFixed(1)}) supera la entrada (${entrada.toFixed(1)}), por lo que la reserva inevitablemente se vacía. `;
+      else vaciadoMsg = `La entrada (${entrada.toFixed(1)}) es mayor o igual al consumo (${consumo.toFixed(1)}), la reserva no se vacía. `;
+      
+      let errorOrder = '';
+      if (method === 'Euler') errorOrder = 'error O(h) = primer orden.';
+      else if (method === 'Heun') errorOrder = 'error O(h²) = segundo orden.';
+      else errorOrder = 'error O(h⁴) = cuarto orden (muy preciso).';
+      
+      const analysisHTML = `
+        <strong>🔍 ANÁLISIS COMPLETO DE LA SIMULACIÓN (${method})</strong><br/><br/>
+        <strong>📌 Parámetros utilizados:</strong> R₀=${R0}, entrada=${entrada}, consumo base=${consumoBase}, pánico=${panico} → consumo final=${consumo.toFixed(2)}, T=${T}, h=${h}<br/>
+        <strong>✅ Convergencia:</strong> El método ${method} tiene ${errorOrder} Con h=${h}, el error esperado es aproximadamente ${method === 'Euler' ? 'proporcional a h' : method === 'Heun' ? 'proporcional a h²' : 'proporcional a h⁴'}.<br/><br/>
+        <strong>❓ Respuestas a las preguntas del desafío:</strong><br/>
+        • <strong>¿En cuántos días la reserva llega a un nivel crítico?</strong> ${vaciadoMsg} Según ${method}, la reserva se agota en el día ${criticalDay !== null ? criticalDay.toFixed(4) : 'Nunca'}.<br/>
+        • <strong>¿Qué pasa si aumenta el consumo diario?</strong> Aumentar el factor de pánico (actual = ${panico}) incrementa el consumo a ${consumo.toFixed(1)}. Si supera la entrada, el vaciado es más rápido; si es muy alto, se agota en menos días.<br/>
+        • <strong>¿Qué pasa si se reduce el abastecimiento?</strong> Reducir la entrada (actual = ${entrada}) hace que el vaciado sea más temprano. Si entrada < consumo, la reserva se agota; si entrada = consumo, se estabiliza; si entrada > consumo, la reserva crece.<br/>
+        • <strong>¿Qué método da una aproximación más estable?</strong> RK4 es el más estable y preciso porque usa cuatro evaluaciones por paso. Heun mejora a Euler, pero para h grandes puede mostrar diferencias.<br/>
+        • <strong>¿Cuál es la diferencia entre Euler, Heun y RK4?</strong> Euler es simple pero poco preciso (error O(h)). Heun promedia pendientes (error O(h²)). RK4 combina cuatro pendientes (error O(h⁴)) y es el estándar para simulaciones de alta precisión.<br/><br/>
+        <strong>📐 Interpretación crítica:</strong> El modelo lineal R'(t)=entrada−consumo asume que la entrada y el consumo son constantes, lo que es una simplificación. En realidad, el consumo puede variar con el tiempo y la entrada puede ser intermitente. La elección del método numérico afecta la calidad de la predicción; para pasos grandes (h=1), Euler puede dar errores significativos, mientras que RK4 se acerca más a la solución exacta.<br/><br/>
+        <strong>⚠️ Limitaciones del modelo:</strong> No se considera la capacidad máxima de almacenamiento, ni la variabilidad horaria, ni la logística de reabastecimiento. El factor de pánico se asume constante, cuando en realidad podría aumentar con la escasez. Además, el paso fijo h puede no capturar cambios bruscos.<br/><br/>
+        <strong>📊 Conclusión del escenario:</strong> La herramienta permite comparar métodos numéricos para EDO de forma individual, mostrando el proceso paso a paso. Se recomienda usar RK4 con h pequeño para predicciones confiables. La simulación ayuda a planificar estrategias de racionamiento o aumento de la entrada para evitar el vaciado crítico.
+      `;
+      document.getElementById('fullAnalysis').innerHTML = analysisHTML;
+    }
+    
+    // Evento principal
+    document.getElementById('runBtn').addEventListener('click', () => {
+      const loading = document.getElementById('loading');
+      const errorDiv = document.getElementById('errorMsg');
+      loading.style.display = 'inline-block';
+      errorDiv.style.display = 'none';
+      setTimeout(() => {
+        try {
+          const R0 = parseFloat(document.getElementById('R0').value);
+          const entrada = parseFloat(document.getElementById('entrada').value);
+          const consumoBase = parseFloat(document.getElementById('consumoBase').value);
+          const panico = parseFloat(document.getElementById('panico').value);
+          const T = parseFloat(document.getElementById('T').value);
+          const h = parseFloat(document.getElementById('h').value);
+          const consumo = consumoBase * panico;
+          const methodRadios = document.getElementsByName('method');
+          let selectedMethod = '';
+          for (let radio of methodRadios) {
+            if (radio.checked) { selectedMethod = radio.value; break; }
+          }
+          if (!selectedMethod) throw new Error('Seleccione un método');
+          
+          let result;
+          if (selectedMethod === 'euler') result = euler(R0, 0, T, h, entrada, consumo);
+          else if (selectedMethod === 'heun') result = heun(R0, 0, T, h, entrada, consumo);
+          else result = rk4(R0, 0, T, h, entrada, consumo);
+          
+          const methodName = selectedMethod === 'euler' ? 'Euler' : (selectedMethod === 'heun' ? 'Heun' : 'RK4');
+          const params = { R0, entrada, consumoBase, panico, T, h };
+          updateUI(methodName, result, params);
+        } catch (err) {
+          errorDiv.style.display = 'block';
+          errorDiv.innerText = `Error: ${err.message}`;
+        } finally {
+          loading.style.display = 'none';
+        }
+      }, 30);
+    });
+    
+    // Gráfico inicial vacío
+    const ctx = document.getElementById('chart').getContext('2d');
+    currentChart = new Chart(ctx, { type: 'line', data: { labels: [], datasets: [] }, options: { responsive: true } });
+  })();
+  
+  // Hamburguesa
+  const hamburger = document.getElementById('hamburger');
+  const sidebar = document.getElementById('sidebar');
+  if (hamburger) hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => { if (window.innerWidth <= 900) sidebar.classList.remove('open'); });
+  });
+</script>
+</body>
+</html>

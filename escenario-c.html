@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimNum — Escenario C: Interpolación de precios</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ========== ESTILOS BASE (íntegros del proyecto) ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #07080d; --surface: #0e1018; --card: #13161f; --border: #1e2436; --border2: #2a334d;
+      --neon-yellow: #ffe033; --neon-green: #00f5a0; --neon-pink: #ff3dac; --neon-blue: #3db8ff;
+      --neon-purple: #b060ff; --neon-orange: #ff6a2b; --text: #edf0f8; --muted: #5a6480;
+      --font-head: 'Syne', sans-serif; --font-mono: 'Space Mono', monospace; --radius: 10px; --gap: 1.5rem;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: 14px;
+      line-height: 1.7; overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #2a334d; border-radius: 3px; }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background: radial-gradient(ellipse 600px 400px at 10% 20%, rgba(255,224,51,.06) 0%, transparent 70%),
+                  radial-gradient(ellipse 500px 350px at 90% 70%, rgba(176,96,255,.07) 0%, transparent 70%),
+                  radial-gradient(ellipse 400px 300px at 50% 100%, rgba(0,245,160,.05) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size: 36px 36px; pointer-events: none; z-index: 0;
+    }
+    .page-wrap { position: relative; z-index: 1; }
+
+    .sidebar {
+      position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: var(--surface);
+      border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 2rem 1.25rem;
+      z-index: 100; overflow-y: auto;
+    }
+    .sidebar-logo {
+      font-family: var(--font-head); font-size: 1.5rem; font-weight: 800;
+      background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.25rem;
+    }
+    .sidebar-tagline { font-size: 0.7rem; color: var(--muted); margin-bottom: 2rem; text-transform: uppercase; }
+    .nav-section-label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 1.25rem 0 0.5rem; }
+    .nav-link {
+      display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: var(--radius);
+      color: var(--muted); text-decoration: none; font-size: 0.78rem; transition: all .2s; border: 1px solid transparent;
+    }
+    .nav-link:hover, .nav-link.active { background: var(--card); border-color: var(--border2); color: var(--text); }
+    .nav-link.active { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+    .sidebar-footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.65rem; color: var(--muted); }
+
+    .main { margin-left: 240px; min-height: 100vh; padding: 2.5rem 2.5rem 4rem; }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); transition: transform .25s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; padding: 1.25rem; padding-top: 4rem; }
+      .hamburger { display: flex; align-items: center; position: fixed; top: 1rem; left: 1rem; z-index: 200; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 0.5rem 0.65rem; cursor: pointer; color: var(--text); font-size: 1.1rem; }
+    }
+    .hamburger { display: none; }
+
+    .section { margin-bottom: 3rem; scroll-margin-top: 2rem; }
+    .section-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border2); }
+    .section-title { font-family: var(--font-head); font-size: 1.6rem; font-weight: 700; }
+    .card { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1.5rem; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap); }
+    .context-box { background: rgba(61,184,255,.05); border: 1px solid rgba(61,184,255,.2); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1.5rem; font-size: 0.85rem; color: #a8c8e8; }
+    .info-badge { display: inline-block; font-size: 0.65rem; padding: 0.2rem 0.65rem; border-radius: 20px; border: 1px solid; margin-right: 0.5rem; margin-bottom: 0.5rem; }
+    .badge-blue { color: var(--neon-blue); border-color: rgba(61,184,255,.5); background: rgba(61,184,255,.1); }
+    .form-group { margin-bottom: 1rem; }
+    .form-label { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.4rem; }
+    .form-input, .form-select { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); font-family: var(--font-mono); font-size: 0.82rem; padding: 0.55rem 0.85rem; }
+    .radio-group { display: flex; gap: 1.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
+    .radio-group label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; }
+    .btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.25rem; border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; cursor: pointer; border: none; transition: all .18s; text-transform: uppercase; }
+    .btn-primary { background: var(--neon-yellow); color: #0a0800; box-shadow: 0 0 16px rgba(255,224,51,.3); }
+    .btn-primary:hover { background: #ffea66; transform: translateY(-1px); }
+    .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+    .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    .result-panel { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; }
+    .result-title { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 0.5rem; }
+    .result-value { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--neon-yellow); }
+    .table-wrap { overflow-x: auto; margin-top: 1rem; border: 1px solid var(--border2); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+    th { padding: 0.65rem 1rem; text-align: left; font-size: 0.6rem; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border2); }
+    td { padding: 0.5rem 1rem; border-bottom: 1px solid rgba(30,36,54,.7); }
+    .chart-wrap { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; }
+    .math-explanation { background: rgba(176,96,255,.05); border-left: 3px solid var(--neon-purple); padding: 1rem; border-radius: var(--radius); margin-top: 1rem; font-family: var(--font-mono); font-size: 0.8rem; }
+    .analysis-box { background: rgba(255,224,51,.05); border-left: 3px solid var(--neon-yellow); padding: 1rem; border-radius: var(--radius); margin-top: 1rem; }
+    .footer { margin-top: 3rem; padding: 1.5rem 0; border-top: 1px solid var(--border); text-align: center; font-size: 0.7rem; color: var(--muted); }
+    .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,224,51,.25); border-top-color: var(--neon-yellow); border-radius: 50%; animation: spin .6s linear infinite; margin-right: 0.5rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-message { background: rgba(255,61,172,.15); border-left: 3px solid var(--neon-pink); padding: 0.5rem 1rem; border-radius: var(--radius); color: var(--neon-pink); font-size: 0.75rem; margin-top: 0.5rem; }
+    .data-table-controls { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">SimNum</div>
+  <div class="sidebar-tagline">Métodos Numéricos · Crisis Simulada</div>
+  <span class="nav-section-label">Navegación</span>
+  <a href="index.html" class="nav-link">⬡ Inicio</a>
+  <a href="escenario-a.html" class="nav-link">A. Sistemas Lineales</a>
+  <a href="escenario-b.html" class="nav-link">B. EDO (Reservas)</a>
+  <a href="escenario-c.html" class="nav-link active">C. Interpolación</a>
+  <a href="escenario-d.html" class="nav-link">D. Integración</a>
+  <a href="escenario-e.html" class="nav-link">E. Raíces</a>
+  <a href="escenario-f.html" class="nav-link">F. Mal Condicionados</a>
+  <a href="escenario-g.html" class="nav-link">G. Difusión Social</a>
+  <div class="sidebar-footer">Desafío Final — Métodos Numéricos<br/>Simulación de Crisis · 2025</div>
+</nav>
+
+<div class="page-wrap">
+<main class="main">
+
+  <div class="section-header">
+    <h1 class="section-title">Escenario C: Curva continua de precios de alimentos</h1>
+  </div>
+
+  <div class="info-row">
+    <span class="info-badge badge-blue">Lagrange</span>
+    <span class="info-badge badge-blue">Newton (Diferencias Divididas)</span>
+    <span class="info-badge badge-blue">Splines Cúbicos Naturales</span>
+  </div>
+
+  <div class="context-box">
+    <p><strong>Contexto real:</strong> Durante una crisis, los precios de alimentos básicos se miden solo algunos días. Se necesita reconstruir la curva continua para estimar valores en días sin dato y analizar la tendencia.</p>
+    <p><strong>Preguntas que responde:</strong> ¿Cuál sería el precio en un día sin dato? ¿Cómo se comporta la curva? ¿Qué tan confiable es la interpolación? ¿Qué pasa si los datos son muy dispersos? Seleccione un método, edite los puntos y ejecute para ver el proceso numérico paso a paso.</p>
+  </div>
+
+  <!-- Panel de datos -->
+  <div class="card-grid">
+    <div class="card">
+      <div class="result-title">📊 Datos de precios (día, precio Bs)</div>
+      <div class="data-table-controls">
+        <button class="btn btn-secondary" id="addRowBtn" style="padding:0.3rem 0.8rem;">+ Agregar fila</button>
+        <button class="btn btn-secondary" id="resetDataBtn" style="padding:0.3rem 0.8rem;">↺ Restaurar datos</button>
+      </div>
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead><tr><th>Día</th><th>Precio (Bs)</th><th></th></tr></thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="result-title">⚙️ Configuración de interpolación</div>
+      <div class="form-group">
+        <label class="form-label">Método de interpolación</label>
+        <div class="radio-group">
+          <label><input type="radio" name="method" value="lagrange" checked> Lagrange</label>
+          <label><input type="radio" name="method" value="newton"> Newton (diferencias divididas)</label>
+          <label><input type="radio" name="method" value="splines"> Splines cúbicos naturales</label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Día a consultar (estimación puntual)</label>
+        <input type="number" class="form-input" id="queryDay" value="7" step="0.5">
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="runBtn">▶ Interpolar</button>
+      </div>
+      <div id="loading" class="loading-spinner" style="display:none"></div>
+      <div id="errorMsg" class="error-message" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Resultados estimación y gráfico -->
+  <div class="card-grid" style="margin-top: var(--gap)">
+    <div class="card">
+      <div class="result-title">📈 Precio estimado</div>
+      <div id="estimatedPrice" class="result-panel">
+        <div>Método: <span id="selectedMethodLabel">—</span></div>
+        <div>Día: <span id="queryDayDisplay">—</span></div>
+        <div class="result-value" id="priceValue">—</div>
+      </div>
+      <div id="algorithmExplanation" class="math-explanation">
+        <strong>📐 Explicación del algoritmo:</strong> Se mostrará al ejecutar.
+      </div>
+    </div>
+    <div class="card">
+      <div class="result-title">📉 Curva interpolada vs datos originales</div>
+      <div class="chart-wrap">
+        <canvas id="chart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de proceso numérico paso a paso (detallada) -->
+  <div style="margin-top: var(--gap)">
+    <div class="result-title">📋 Proceso numérico paso a paso</div>
+    <div class="table-wrap">
+      <table id="processTable">
+        <thead id="processHeader"><tr><th>Paso</th><th>Descripción / Valor numérico</th></tr></thead>
+        <tbody id="processBody"><tr><td colspan="2" style="text-align:center">Seleccione un método y ejecute</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ANÁLISIS COMPLETO (específico para cada método y datos) -->
+  <div class="analysis-box" id="fullAnalysis">
+    <strong>🔍 ANÁLISIS COMPLETO</strong><br/>
+    <em>Los resultados detallados aparecerán aquí después de ejecutar la interpolación.</em>
+  </div>
+
+  <footer class="footer">
+    <p>SimNum — Escenario C: Interpolación de precios | Métodos numéricos para reconstrucción de curvas</p>
+  </footer>
+</main>
+</div>
+
+<script>
+  // ==================== ESCENARIO C: INTERPOLACIÓN (SIN "undefined" Y CON SPLINES COMPLETOS) ====================
+  (function() {
+    // ---------- Datos por defecto ----------
+    const defaultData = [
+      { day: 1, price: 8 },
+      { day: 5, price: 10 },
+      { day: 10, price: 13 },
+      { day: 15, price: 16 },
+      { day: 20, price: 19 },
+      { day: 30, price: 22 }
+    ];
+    let currentData = JSON.parse(JSON.stringify(defaultData));
+
+    function renderDataTable(data) {
+      const tbody = document.getElementById('dataBody');
+      tbody.innerHTML = '';
+      for (let i = 0; i < data.length; i++) {
+        const row = tbody.insertRow();
+        const cellDay = row.insertCell(0);
+        const cellPrice = row.insertCell(1);
+        const cellAction = row.insertCell(2);
+        const dayInput = document.createElement('input');
+        dayInput.type = 'number';
+        dayInput.className = 'form-input';
+        dayInput.style.width = '80px';
+        dayInput.style.padding = '0.3rem';
+        dayInput.value = data[i].day;
+        dayInput.addEventListener('change', (function(idx) { return function() { data[idx].day = parseFloat(this.value) || 0; }; })(i));
+        const priceInput = document.createElement('input');
+        priceInput.type = 'number';
+        priceInput.className = 'form-input';
+        priceInput.style.width = '90px';
+        priceInput.style.padding = '0.3rem';
+        priceInput.value = data[i].price;
+        priceInput.addEventListener('change', (function(idx) { return function() { data[idx].price = parseFloat(this.value) || 0; }; })(i));
+        const delBtn = document.createElement('button');
+        delBtn.textContent = '✕';
+        delBtn.className = 'btn btn-secondary';
+        delBtn.style.padding = '0.2rem 0.5rem';
+        delBtn.style.fontSize = '0.7rem';
+        delBtn.addEventListener('click', (function(idx) { return function() { data.splice(idx, 1); renderDataTable(data); }; })(i));
+        cellDay.appendChild(dayInput);
+        cellPrice.appendChild(priceInput);
+        cellAction.appendChild(delBtn);
+      }
+    }
+
+    document.getElementById('addRowBtn').addEventListener('click', () => {
+      currentData.push({ day: 25, price: 20 });
+      renderDataTable(currentData);
+    });
+    document.getElementById('resetDataBtn').addEventListener('click', () => {
+      currentData = JSON.parse(JSON.stringify(defaultData));
+      renderDataTable(currentData);
+    });
+    renderDataTable(currentData);
+
+    // ---------- MÉTODO DE LAGRANGE (detallado) ----------
+    function lagrangeInterpolation(x, points) {
+      let res = 0;
+      const n = points.length;
+      for (let i = 0; i < n; i++) {
+        let term = points[i].price;
+        for (let j = 0; j < n; j++) if (j !== i) term *= (x - points[j].day) / (points[i].day - points[j].day);
+        res += term;
+      }
+      return res;
+    }
+
+    function lagrangeSteps(points, queryX) {
+      const steps = [];
+      const n = points.length;
+      steps.push({ step: 'Objetivo', value: `Construir P(${queryX}) = Σ yᵢ · Lᵢ(${queryX})` });
+      steps.push({ step: 'Fórmula general', value: `Lᵢ(x) = Π_{j≠i} (x - xⱼ)/(xᵢ - xⱼ)` });
+      let total = 0;
+      for (let i = 0; i < n; i++) {
+        let Li = 1, den = 1;
+        for (let j = 0; j < n; j++) {
+          if (j !== i) {
+            Li *= (queryX - points[j].day);
+            den *= (points[i].day - points[j].day);
+          }
+        }
+        const Lival = Li / den;
+        const term = points[i].price * Lival;
+        steps.push({ step: `i = ${i+1} (xᵢ=${points[i].day}, yᵢ=${points[i].price})`, value: `Numerador = ${Li.toFixed(4)}, Denominador = ${den.toFixed(4)}, Lᵢ = ${Lival.toFixed(6)} → término = ${term.toFixed(6)}` });
+        total += term;
+      }
+      steps.push({ step: 'Suma total', value: total.toFixed(6) });
+      return { steps, estimated: total };
+    }
+
+    // ---------- MÉTODO DE NEWTON (diferencias divididas) ----------
+    function newtonDividedDifferences(points) {
+      const n = points.length;
+      const coef = points.map(p => p.price);
+      for (let j = 1; j < n; j++) {
+        for (let i = n-1; i >= j; i--) {
+          coef[i] = (coef[i] - coef[i-1]) / (points[i].day - points[i-j].day);
+        }
+      }
+      return coef;
+    }
+
+    function newtonInterpolation(x, points, coef) {
+      let res = coef[0];
+      let prod = 1;
+      for (let i = 1; i < points.length; i++) {
+        prod *= (x - points[i-1].day);
+        res += coef[i] * prod;
+      }
+      return res;
+    }
+
+    function newtonSteps(points, queryX) {
+      const steps = [];
+      const n = points.length;
+      steps.push({ step: 'Tabla de diferencias divididas', value: 'f[x₀,x₁,...,xₖ]' });
+      const diff = points.map((p, i) => [p.day, p.price]);
+      for (let j = 1; j < n; j++) {
+        for (let i = n-1; i >= j; i--) {
+          const val = (diff[i][j] - diff[i-1][j]) / (points[i].day - points[i-j].day);
+          if (!diff[i][j+1]) diff[i][j+1] = val;
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        let row = `x₍${i+1}₎ = ${points[i].day}, f[${i}] = ${diff[i][1].toFixed(4)}`;
+        for (let j = 2; j <= i+1; j++) row += `, f[${i}...${i-j+1}] = ${diff[i][j].toExponential(6)}`;
+        steps.push({ step: `Fila ${i+1}`, value: row });
+      }
+      const coef = newtonDividedDifferences(points);
+      steps.push({ step: 'Coeficientes del polinomio de Newton', value: coef.map((c,i) => `b₍${i}₎ = ${c.toExponential(6)}`).join(', ') });
+      let poly = `P(x) = ${coef[0].toFixed(6)}`;
+      let termProd = 1;
+      for (let i = 1; i < n; i++) {
+        termProd *= `(x - ${points[i-1].day})`;
+        poly += ` + (${coef[i].toExponential(6)})·${termProd}`;
+      }
+      steps.push({ step: 'Polinomio de Newton', value: poly });
+      let result = coef[0];
+      let prod = 1;
+      steps.push({ step: `Evaluación en x = ${queryX}`, value: `Término 0: ${result.toFixed(6)}` });
+      for (let i = 1; i < n; i++) {
+        prod *= (queryX - points[i-1].day);
+        const add = coef[i] * prod;
+        result += add;
+        steps.push({ step: `Término ${i} (b₍${i}₎·Π(x-xⱼ))`, value: `${coef[i].toExponential(6)} × ${prod.toFixed(6)} = ${add.toFixed(6)} → acumulado = ${result.toFixed(6)}` });
+      }
+      return { steps, estimated: result };
+    }
+
+    // ---------- SPLINES CÚBICOS NATURALES (completo, sin undefined) ----------
+    function solveTridiagonal(a, b, c, d) {
+      // a: subdiagonal (longitud n-1), b: diagonal (n), c: superdiagonal (n-1), d: rhs (n)
+      const n = b.length;
+      const cp = [...b];
+      const dp = [...d];
+      const x = Array(n).fill(0);
+      for (let i = 1; i < n; i++) {
+        const w = a[i-1] / cp[i-1];
+        cp[i] -= w * c[i-1];
+        dp[i] -= w * dp[i-1];
+      }
+      x[n-1] = dp[n-1] / cp[n-1];
+      for (let i = n-2; i >= 0; i--) {
+        x[i] = (dp[i] - c[i] * x[i+1]) / cp[i];
+      }
+      return x;
+    }
+
+    function splineSteps(points, queryX) {
+      const steps = [];
+      const n = points.length;
+      // 1. Calcular h_i
+      steps.push({ step: '1. Cálculo de hᵢ = xᵢ₊₁ - xᵢ', value: '' });
+      const h = [];
+      for (let i = 0; i < n-1; i++) {
+        h[i] = points[i+1].day - points[i].day;
+        steps.push({ step: `h${i} = ${points[i+1].day} - ${points[i].day}`, value: h[i].toFixed(4) });
+      }
+      // 2. Sistema para segundas derivadas m_i (natural)
+      steps.push({ step: '2. Construcción del sistema para las segundas derivadas mᵢ', value: 'Extremos: m₀ = 0, mₙ₋₁ = 0 (natural)' });
+      const sub = Array(n-1).fill(0);
+      const diag = Array(n).fill(0);
+      const sup = Array(n-1).fill(0);
+      const rhs = Array(n).fill(0);
+      diag[0] = 1; rhs[0] = 0;
+      diag[n-1] = 1; rhs[n-1] = 0;
+      for (let i = 1; i < n-1; i++) {
+        sub[i-1] = h[i-1];
+        diag[i] = 2*(h[i-1] + h[i]);
+        sup[i-1] = h[i];
+        const delta1 = (points[i+1].price - points[i].price) / h[i];
+        const delta0 = (points[i].price - points[i-1].price) / h[i-1];
+        rhs[i] = 6 * (delta1 - delta0);
+      }
+      // Mostrar ecuaciones
+      for (let i = 0; i < n; i++) {
+        if (i === 0) steps.push({ step: `Ecuación ${i+1} (borde izquierdo)`, value: `m₀ = 0` });
+        else if (i === n-1) steps.push({ step: `Ecuación ${i+1} (borde derecho)`, value: `mₙ₋₁ = 0` });
+        else {
+          steps.push({ step: `Ecuación ${i+1} (interior)`, value: `${sub[i-1].toFixed(2)}·m₍${i-1}₎ + ${diag[i].toFixed(2)}·m₍${i}₎ + ${sup[i-1].toFixed(2)}·m₍${i+1}₎ = ${rhs[i].toFixed(4)}` });
+        }
+      }
+      // 3. Resolver sistema tridiagonal (Thomas)
+      steps.push({ step: '3. Resolución del sistema tridiagonal (método de Thomas)', value: '' });
+      const cp = [...diag];
+      const dp = [...rhs];
+      for (let i = 1; i < n; i++) {
+        const w = sub[i-1] / cp[i-1];
+        cp[i] -= w * sup[i-1];
+        dp[i] -= w * dp[i-1];
+        if (i === 1 || i === n-1 || n <= 5) {
+          steps.push({ step: `Paso ${i}: w = ${sub[i-1].toFixed(4)} / ${cp[i-1].toFixed(4)} = ${w.toFixed(6)}`, value: `Nuevo cp[${i}] = ${cp[i].toFixed(6)}, dp[${i}] = ${dp[i].toFixed(6)}` });
+        }
+      }
+      const m = Array(n).fill(0);
+      m[n-1] = dp[n-1] / cp[n-1];
+      for (let i = n-2; i >= 0; i--) {
+        m[i] = (dp[i] - sup[i] * m[i+1]) / cp[i];
+      }
+      steps.push({ step: 'Segundas derivadas mᵢ (solución)', value: m.map((v,i) => `m${i} = ${v.toFixed(6)}`).join(', ') });
+      // 4. Encontrar intervalo y evaluar
+      let idx = 0;
+      for (let i = 0; i < n-1; i++) {
+        if (queryX >= points[i].day && queryX <= points[i+1].day) { idx = i; break; }
+        if (i === n-2 && queryX > points[n-1].day) idx = n-2;
+        if (i === 0 && queryX < points[0].day) idx = 0;
+      }
+      const xi = points[idx].day;
+      const xi1 = points[idx+1].day;
+      const hi = h[idx];
+      const yi = points[idx].price;
+      const yi1 = points[idx+1].price;
+      const mi = m[idx];
+      const mi1 = m[idx+1];
+      const t = (queryX - xi) / hi;
+      steps.push({ step: `4. Intervalo que contiene x = ${queryX}`, value: `[${xi}, ${xi1}], h = ${hi.toFixed(4)}` });
+      steps.push({ step: `   t = (${queryX} - ${xi}) / ${hi}`, value: t.toFixed(6) });
+      const term1 = (1-t)*yi;
+      const term2 = t*yi1;
+      const cubicPart = (t*(t*t-1)*hi*hi/6)*((1-t)*mi + t*mi1);
+      steps.push({ step: '5. Fórmula cúbica: S(x) = (1-t)·yᵢ + t·yᵢ₊₁ + (t(t²-1)h²/6)·((1-t)mᵢ + t·mᵢ₊₁)', value: '' });
+      steps.push({ step: '   (1-t)·yᵢ', value: term1.toFixed(6) });
+      steps.push({ step: '   t·yᵢ₊₁', value: term2.toFixed(6) });
+      steps.push({ step: '   parte cúbica', value: cubicPart.toFixed(6) });
+      const estimated = term1 + term2 + cubicPart;
+      steps.push({ step: '   Suma total', value: estimated.toFixed(6) });
+      return { steps, estimated };
+    }
+
+    // ---------- Gráfico ----------
+    let currentChart = null;
+    function generateCurvePoints(method, points, numPoints = 200) {
+      const xs = [], ys = [];
+      const minDay = Math.min(...points.map(p => p.day));
+      const maxDay = Math.max(...points.map(p => p.day));
+      for (let i = 0; i <= numPoints; i++) {
+        const x = minDay + (maxDay - minDay) * i / numPoints;
+        let y = 0;
+        if (method === 'lagrange') {
+          y = lagrangeInterpolation(x, points);
+        } else if (method === 'newton') {
+          const coef = newtonDividedDifferences(points);
+          y = newtonInterpolation(x, points, coef);
+        } else {
+          // Reconstruir sistema para cada x (no optimizado, pero funciona para gráfico)
+          const n = points.length;
+          const h = [];
+          for (let k = 0; k < n-1; k++) h[k] = points[k+1].day - points[k].day;
+          const sub = Array(n-1).fill(0);
+          const diag = Array(n).fill(0);
+          const sup = Array(n-1).fill(0);
+          const rhs = Array(n).fill(0);
+          diag[0] = 1; rhs[0] = 0;
+          diag[n-1] = 1; rhs[n-1] = 0;
+          for (let k = 1; k < n-1; k++) {
+            sub[k-1] = h[k-1];
+            diag[k] = 2*(h[k-1] + h[k]);
+            sup[k-1] = h[k];
+            rhs[k] = 6 * ( (points[k+1].price - points[k].price)/h[k] - (points[k].price - points[k-1].price)/h[k-1] );
+          }
+          const m = solveTridiagonal(sub, diag, sup, rhs);
+          let idx = 0;
+          for (let k = 0; k < n-1; k++) {
+            if (x >= points[k].day && x <= points[k+1].day) { idx = k; break; }
+            if (x < points[0].day) idx = 0;
+            if (x > points[n-1].day) idx = n-2;
+          }
+          const xi = points[idx].day, xi1 = points[idx+1].day, hi = h[idx];
+          const yi = points[idx].price, yi1 = points[idx+1].price;
+          const mi = m[idx], mi1 = m[idx+1];
+          const t = (x - xi) / hi;
+          y = (1-t)*yi + t*yi1 + (t*(t*t-1)*hi*hi/6)*((1-t)*mi + t*mi1);
+        }
+        xs.push(x);
+        ys.push(y);
+      }
+      return { xs, ys };
+    }
+
+    function updateUI(method, points, queryX) {
+      let process, estimated;
+      if (method === 'lagrange') {
+        const res = lagrangeSteps(points, queryX);
+        process = res.steps;
+        estimated = res.estimated;
+      } else if (method === 'newton') {
+        const res = newtonSteps(points, queryX);
+        process = res.steps;
+        estimated = res.estimated;
+      } else {
+        const res = splineSteps(points, queryX);
+        process = res.steps;
+        estimated = res.estimated;
+      }
+
+      const methodName = method === 'lagrange' ? 'Lagrange' : (method === 'newton' ? 'Newton' : 'Splines cúbicos');
+      document.getElementById('selectedMethodLabel').innerText = methodName;
+      document.getElementById('queryDayDisplay').innerText = queryX;
+      document.getElementById('priceValue').innerHTML = estimated.toFixed(4) + ' Bs';
+
+      const tbody = document.getElementById('processBody');
+      tbody.innerHTML = '';
+      for (let step of process) {
+        const row = tbody.insertRow();
+        row.insertCell(0).innerHTML = step.step;
+        row.insertCell(1).innerHTML = step.value;
+      }
+
+      // Gráfico
+      const { xs, ys } = generateCurvePoints(method, points);
+      if (currentChart) currentChart.destroy();
+      const ctx = document.getElementById('chart').getContext('2d');
+      currentChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          datasets: [
+            { label: 'Curva interpolada', data: ys.map((y, i) => ({ x: xs[i], y: y })), borderColor: '#3db8ff', backgroundColor: 'transparent', tension: 0.2, pointRadius: 0, borderWidth: 2 },
+            { label: 'Datos originales', data: points.map(p => ({ x: p.day, y: p.price })), borderColor: '#ffe033', backgroundColor: '#ffe033', type: 'scatter', pointRadius: 5, pointBorderColor: '#fff', showLine: false }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: { x: { title: { display: true, text: 'Día' }, type: 'linear' }, y: { title: { display: true, text: 'Precio (Bs)' }, beginAtZero: true } },
+          plugins: { tooltip: { mode: 'index' }, legend: { position: 'top' } }
+        }
+      });
+
+      // Explicación algoritmo
+      let algoText = '';
+      if (method === 'lagrange') algoText = 'Construye el polinomio como suma de términos Lᵢ(x)·yᵢ, donde cada Lᵢ vale 1 en xᵢ y 0 en los demás. Computacionalmente costoso, pero conceptualmente claro.';
+      else if (method === 'newton') algoText = 'Usa diferencias divididas para construir el polinomio de forma incremental. Es más eficiente para añadir puntos y numéricamente estable.';
+      else algoText = 'Construye polinomios cúbicos por tramos con continuidad de primera y segunda derivada. Segundas derivadas en los extremos nulas (natural). Resuelve un sistema tridiagonal.';
+      document.getElementById('algorithmExplanation').innerHTML = `<strong>📐 Algoritmo (${methodName}):</strong><br/>${algoText}<br/>Los pasos numéricos detallados se muestran en la tabla superior.`;
+
+      // Análisis completo específico
+      const minP = Math.min(...points.map(p => p.price));
+      const maxP = Math.max(...points.map(p => p.price));
+      const inc = ((maxP - minP) / minP * 100).toFixed(1);
+      const nPts = points.length;
+      let reliability = '';
+      if (method === 'lagrange') {
+        if (nPts > 6) reliability = 'Lagrange con muchos puntos puede sufrir el fenómeno de Runge (oscilaciones en los extremos). Para este conjunto de ' + nPts + ' puntos, el polinomio de grado ' + (nPts-1) + ' podría no representar bien la tendencia real.';
+        else reliability = 'Lagrange es aceptable para pocos puntos, pero el polinomio de alto grado puede oscilar si los puntos no están bien distribuidos.';
+      } else if (method === 'newton') {
+        reliability = 'Newton es equivalente a Lagrange pero más eficiente. Hereda las mismas propiedades de oscilación, pero permite añadir nuevos puntos sin recalcular todo.';
+      } else {
+        reliability = 'Splines cúbicos son la mejor opción para suavidad y estabilidad. Evitan oscilaciones y producen una curva natural. La resolución del sistema tridiagonal es robusta y el resultado es único.';
+      }
+      let dispersionEffect = '';
+      if (points.length <= 3) dispersionEffect = '⚠️ Datos muy dispersos: cualquier método es poco fiable fuera de los puntos medidos.';
+      else if (points.length >= 7) dispersionEffect = '✅ Buena cantidad de datos: splines se adaptan bien, pero Lagrange puede oscilar.';
+      else dispersionEffect = 'ℹ️ Cantidad moderada de datos. Los splines ofrecen el mejor compromiso.';
+
+      const limitMethod = (method === 'lagrange') ? 'Limitaciones específicas de Lagrange: - Computacionalmente O(n²). - Inestable para n grande. - No permite añadir puntos fácilmente.' :
+                           (method === 'newton') ? 'Limitaciones específicas de Newton: - Sigue siendo un polinomio único, hereda oscilaciones. - Requiere reconstruir diferencias si se cambian puntos.' :
+                           'Limitaciones específicas de Splines: - Resolver sistema tridiagonal (O(n)). - No se puede extrapolar. - Las segundas derivadas son lineales por tramos, lo que puede no reflejar curvaturas reales.';
+      const analysis = `
+        <strong>🔍 ANÁLISIS COMPLETO (${methodName})</strong><br/><br/>
+        <strong>📌 Datos utilizados:</strong> ${points.map(p => `(${p.day}, ${p.price})`).join(', ')}<br/>
+        <strong>📈 Estimación puntual:</strong> Día ${queryX} → <strong>${estimated.toFixed(4)} Bs</strong><br/><br/>
+        <strong>❓ Respuestas a las preguntas del desafío:</strong><br/>
+        • <strong>¿Cuál sería el precio en un día sin dato?</strong> Ejemplo: día ${queryX} → ${estimated.toFixed(4)} Bs.<br/>
+        • <strong>Comportamiento de la curva:</strong> Precios de ${minP} a ${maxP} Bs (incremento ${inc}%). La tendencia es ${inc > 30 ? 'fuertemente alcista' : 'moderada'}.<br/>
+        • <strong>Confiabilidad de la interpolación:</strong> ${reliability}<br/>
+        • <strong>Datos muy dispersos:</strong> ${dispersionEffect}<br/><br/>
+        <strong>⚠️ Limitaciones del modelo (${methodName}):</strong><br/>
+        ${limitMethod}<br/>
+        • <strong>Extrapolación:</strong> No se debe predecir fuera del rango [${points[0].day}, ${points[points.length-1].day}], los errores pueden ser enormes.<br/>
+        • <strong>Ruido en los datos:</strong> La interpolación pasa exactamente por los puntos dados; si los precios tienen errores de medición, los métodos los amplifican.<br/>
+        • <strong>Fenómeno de Runge:</strong> Con puntos equidistantes, Lagrange/Newton pueden oscilar violentamente cerca de los bordes. Splines lo evitan.<br/><br/>
+        <strong>📊 Conclusión:</strong> Para estimar precios en días no medidos, los splines cúbicos naturales son la opción más robusta y suave. Lagrange y Newton son útiles para polinomios de grado bajo (pocos puntos). La elección del método impacta directamente en la precisión de la predicción.
+      `;
+      document.getElementById('fullAnalysis').innerHTML = analysis;
+    }
+
+    // Evento principal
+    document.getElementById('runBtn').addEventListener('click', () => {
+      const loading = document.getElementById('loading');
+      const errorDiv = document.getElementById('errorMsg');
+      loading.style.display = 'inline-block';
+      errorDiv.style.display = 'none';
+      setTimeout(() => {
+        try {
+          const points = [];
+          const rows = document.querySelectorAll('#dataBody tr');
+          for (let row of rows) {
+            const inputs = row.querySelectorAll('input');
+            if (inputs.length >= 2) {
+              const day = parseFloat(inputs[0].value);
+              const price = parseFloat(inputs[1].value);
+              if (!isNaN(day) && !isNaN(price)) points.push({ day, price });
+            }
+          }
+          if (points.length < 2) throw new Error('Se necesitan al menos 2 puntos');
+          points.sort((a,b) => a.day - b.day);
+          const methodRadios = document.getElementsByName('method');
+          let selectedMethod = '';
+          for (let radio of methodRadios) if (radio.checked) { selectedMethod = radio.value; break; }
+          const queryX = parseFloat(document.getElementById('queryDay').value);
+          if (isNaN(queryX)) throw new Error('Día inválido');
+          updateUI(selectedMethod, points, queryX);
+        } catch (err) {
+          errorDiv.style.display = 'block';
+          errorDiv.innerText = `Error: ${err.message}`;
+        } finally {
+          loading.style.display = 'none';
+        }
+      }, 30);
+    });
+
+    // Inicializar gráfico vacío
+    const ctx = document.getElementById('chart').getContext('2d');
+    currentChart = new Chart(ctx, { type: 'line', data: { datasets: [] }, options: { responsive: true } });
+  })();
+
+  // Hamburguesa
+  const hamburger = document.getElementById('hamburger');
+  const sidebar = document.getElementById('sidebar');
+  if (hamburger) hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => { if (window.innerWidth <= 900) sidebar.classList.remove('open'); });
+  });
+</script>
+</body>
+</html>

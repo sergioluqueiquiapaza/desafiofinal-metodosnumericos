@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimNum — Métodos Numéricos en Crisis</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ========== RESET & VARIABLES (íntegro del original) ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #07080d;
+      --surface:   #0e1018;
+      --card:      #13161f;
+      --border:    #1e2436;
+      --border2:   #2a334d;
+      --neon-yellow: #ffe033;
+      --neon-green:  #00f5a0;
+      --neon-pink:   #ff3dac;
+      --neon-blue:   #3db8ff;
+      --neon-purple: #b060ff;
+      --neon-orange: #ff6a2b;
+      --accent:   var(--neon-yellow);
+      --accent2:  var(--neon-green);
+      --accent3:  var(--neon-pink);
+      --accent4:  var(--neon-blue);
+      --accent5:  var(--neon-purple);
+      --accent6:  var(--neon-orange);
+      --text:  #edf0f8;
+      --muted: #5a6480;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --radius: 10px;
+      --gap:    1.5rem;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #2a334d; border-radius: 3px; }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 600px 400px at 10% 20%, rgba(255,224,51,.06) 0%, transparent 70%),
+        radial-gradient(ellipse 500px 350px at 90% 70%, rgba(176,96,255,.07) 0%, transparent 70%),
+        radial-gradient(ellipse 400px 300px at 50% 100%, rgba(0,245,160,.05) 0%, transparent 70%),
+        radial-gradient(ellipse 300px 200px at 80% 10%, rgba(61,184,255,.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page-wrap { position: relative; z-index: 1; }
+
+    /* Sidebar (igual) */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 240px;
+      height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 2rem 1.25rem;
+      z-index: 100;
+      overflow-y: auto;
+    }
+    .sidebar-logo {
+      font-family: var(--font-head);
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.25rem;
+    }
+    .sidebar-tagline {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .nav-section-label {
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin: 1.25rem 0 0.5rem;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.78rem;
+      transition: all .2s;
+      border: 1px solid transparent;
+    }
+    .nav-link .badge {
+      font-size: 0.6rem;
+      background: var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--muted);
+      margin-left: auto;
+    }
+    .nav-link:hover, .nav-link.active {
+      background: var(--card);
+      border-color: var(--border2);
+      color: var(--text);
+    }
+    .nav-link.active { border-color: var(--neon-yellow); color: var(--neon-yellow); text-shadow: 0 0 12px rgba(255,224,51,.4); }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    /* Main content */
+    .main {
+      margin-left: 240px;
+      min-height: 100vh;
+      padding: 2.5rem 2.5rem 4rem;
+    }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); transition: transform .25s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; padding: 1.25rem; padding-top: 4rem; }
+      .hamburger { display: flex; align-items: center; position: fixed; top: 1rem; left: 1rem; z-index: 200; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 0.5rem 0.65rem; cursor: pointer; color: var(--text); font-size: 1.1rem; }
+    }
+    .hamburger { display: none; }
+
+    /* Hero */
+    #hero {
+      padding: 3rem 0 4rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 3rem;
+      position: relative;
+    }
+    .hero-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--neon-green);
+      border: 1px solid rgba(0,245,160,.35);
+      background: rgba(0,245,160,.07);
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      margin-bottom: 1.25rem;
+    }
+    .hero-label::before { content: '●'; font-size: 0.5rem; animation: pulse 2s infinite; color: var(--neon-green); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+    .hero-title {
+      font-family: var(--font-head);
+      font-size: clamp(2.2rem, 4vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      margin-bottom: 1.25rem;
+      max-width: 700px;
+    }
+    .hero-title em {
+      font-style: normal;
+      background: linear-gradient(90deg, var(--neon-pink), var(--neon-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-desc {
+      color: var(--muted);
+      max-width: 580px;
+      font-size: 0.85rem;
+      line-height: 1.8;
+      margin-bottom: 2rem;
+    }
+    .hero-stats {
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+    .stat-value {
+      font-family: var(--font-head);
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--neon-yellow);
+      text-shadow: 0 0 20px rgba(255,224,51,.35);
+    }
+    .stat-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    /* Secciones generales */
+    .section {
+      margin-bottom: 3.5rem;
+      scroll-margin-top: 2rem;
+    }
+    .section-header {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border2);
+    }
+    .section-title {
+      font-family: var(--font-head);
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: var(--gap);
+    }
+    .context-box {
+      background: rgba(61,184,255,.05);
+      border: 1px solid rgba(61,184,255,.2);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.78rem;
+      color: #a8c8e8;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.25rem;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all .18s;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--neon-yellow);
+      color: #0a0800;
+      box-shadow: 0 0 16px rgba(255,224,51,.3);
+    }
+    .btn-primary:hover {
+      background: #ffea66;
+      box-shadow: 0 0 28px rgba(255,224,51,.5);
+      transform: translateY(-1px);
+    }
+    .footer {
+      margin-top: 4rem;
+      padding: 2rem 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .scenario-card {
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .scenario-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--neon-yellow);
+    }
+    .scenario-badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 20px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">SimNum</div>
+  <div class="sidebar-tagline">Métodos Numéricos · Crisis Simulada</div>
+  <span class="nav-section-label">Inicio</span>
+  <a href="index.html" class="nav-link active">⬡ Presentación</a>
+  <span class="nav-section-label">Escenarios</span>
+  <a href="escenario-a.html" class="nav-link">A. Sistemas Lineales</a>
+  <a href="escenario-b.html" class="nav-link">B. EDO (Reservas)</a>
+  <a href="escenario-c.html" class="nav-link">C. Interpolación</a>
+  <a href="escenario-d.html" class="nav-link">D. Integración</a>
+  <a href="escenario-e.html" class="nav-link">E. Raíces</a>
+  <a href="escenario-f.html" class="nav-link">F. Mal Condicionados</a>
+  <a href="escenario-g.html" class="nav-link">G. Difusión Social</a>
+  <span class="nav-section-label">Cierre</span>
+  <a href="index.html#conclusiones" class="nav-link">◎ Conclusiones</a>
+  <a href="index.html#referencias" class="nav-link">📚 Referencias</a>
+  <div class="sidebar-footer">Desafío Final — Métodos Numéricos<br/>Simulación de Crisis · 2025</div>
+</nav>
+
+<div class="page-wrap">
+<main class="main">
+
+  <!-- Hero -->
+  <section id="hero">
+    <div class="hero-label">Simulación Numérica Interactiva</div>
+    <h1 class="hero-title">Abastecimiento, precios y<br/><em>conflicto social</em> en crisis</h1>
+    <p class="hero-desc">Plataforma modular que modela escenarios reales de crisis mediante métodos numéricos. Cada escenario se ejecuta en su propia página, manteniendo la coherencia visual y metodológica.</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-value">7</span><span class="stat-label">Escenarios</span></div>
+      <div class="stat"><span class="stat-value">15+</span><span class="stat-label">Métodos</span></div>
+      <div class="stat"><span class="stat-value">5</span><span class="stat-label">Áreas</span></div>
+    </div>
+  </section>
+
+  <!-- Introducción -->
+  <section id="introduccion" class="section">
+    <div class="section-header"><h2 class="section-title">📖 Introducción al problema</h2></div>
+    <div class="card">
+      <p>En contextos de crisis, fenómenos como el desabastecimiento, la inflación acelerada y la dinámica social requieren herramientas cuantitativas. Los métodos numéricos permiten simular, predecir y optimizar recursos bajo incertidumbre.</p>
+      <p style="margin-top:0.75rem">Este proyecto aplica cinco áreas fundamentales del cálculo numérico —sistemas lineales, ecuaciones diferenciales, interpolación, integración y búsqueda de raíces— a siete escenarios de crisis realista, ofreciendo una interfaz web interactiva.</p>
+    </div>
+  </section>
+
+  <!-- Objetivos -->
+  <section id="objetivos" class="section">
+    <div class="section-header"><h2 class="section-title">🎯 Objetivos del proyecto</h2></div>
+    <div class="card-grid">
+      <div class="card"><strong>General:</strong> Diseñar una plataforma interactiva que aplique métodos numéricos para modelar problemas de abastecimiento, precios y dinámica social en contextos de crisis.</div>
+      <div class="card"><strong>Específicos:</strong> Implementar cada escenario con al menos dos métodos numéricos, visualizar resultados mediante gráficos y tablas, y publicar el proyecto como una aplicación web accesible.</div>
+    </div>
+  </section>
+
+  <!-- Metodología -->
+  <section id="metodologia" class="section">
+    <div class="section-header"><h2 class="section-title">⚙️ Metodología de simulación</h2></div>
+    <div class="context-box">Cada escenario sigue una estructura uniforme: selección de método numérico, ingreso de parámetros, cálculo, visualización (tablas + gráficos) e interpretación de resultados. Se prioriza la comparación entre métodos para evaluar precisión, convergencia y sensibilidad.</div>
+  </section>
+
+  <!-- Escenarios (tarjetas de acceso) -->
+  <section id="escenarios" class="section">
+    <div class="section-header"><h2 class="section-title">📂 Escenarios disponibles</h2></div>
+    <div class="card-grid">
+      <a href="escenario-a.html" class="card scenario-card" style="text-decoration:none; color:inherit;">
+        <div class="scenario-badge" style="background:rgba(255,224,51,0.15); color:var(--neon-yellow);">Escenario A</div>
+        <h3 style="font-family:var(--font-head); margin-bottom:0.5rem;">Sistemas de Ecuaciones Lineales</h3>
+        <p style="font-size:0.75rem; color:var(--muted);">Optimización de abastecimiento y red de transporte. Métodos: Jacobi, Gauss-Seidel, SOR, LU, Gradiente Conjugado.</p>
+      </a>
+      <a href="escenario-b.html" class="card scenario-card" style="text-decoration:none; color:inherit;">
+        <div class="scenario-badge" style="background:rgba(0,245,160,0.15); color:var(--neon-green);">Escenario B</div>
+        <h3 style="font-family:var(--font-head); margin-bottom:0.5rem;">Vaciado crítico de reservas</h3>
+        <p style="font-size:0.75rem; color:var(--muted);">Ecuaciones diferenciales ordinarias. Métodos: Euler, Heun, RK4.</p>
+      </a>
+      <a href="escenario-c.html" class="card scenario-card" style="text-decoration:none; color:inherit;">
+        <div class="scenario-badge" style="background:rgba(61,184,255,0.15); color:var(--neon-blue);">Escenario C</div>
+        <h3 style="font-family:var(--font-head); margin-bottom:0.5rem;">Interpolación de precios</h3>
+        <p style="font-size:0.75rem; color:var(--muted);">Lagrange, Newton, Splines cúbicos. Estimación de precios en días sin dato.</p>
+      </a>
+      <a href="escenario-d.html" class="card scenario-card" style="text-decoration:none; color:inherit;">
+        <div class="scenario-badge" style="background:rgba(176,96,255,0.15); color:var(--neon-purple);">Escenario D</div>
+        <h3 style="font-family:var(--font-head); margin-bottom:0.5rem;">Integración numérica</h3>
+        <p style="font-size:0.75rem; color:var(--muted);">Cálculo de gasto acumulado y pérdida de poder adquisitivo. Trapecio, Simpson 1/3, Simpson 3/8.</p>
+      </a>
+      <a href="escenario-e.html" class="card scenario-card" style="text-decoration:none; color:inherit;">
+        <div class="scenario-badge" style="background:rgba(255,61,172,0.15); color:var(--neon-pink);">Escenario E</div>
+        <h3 style="font-family:var(--font-head); margin-bottom:0.5rem;">Búsqueda de raíces</h3>
+        <p style="font-size:0.75rem; color:var(--muted);">Umbrales críticos de abastecimiento. Bisección, Newton-Raphson, Secante.</p>
+      </a>
+      <a href="escenario-f.html" class="card scenario-card" style="text-decoration:none; color:inherit;">
+        <div class="scenario-badge" style="background:rgba(255,106,43,0.15); color:var(--neon-orange);">Escenario F</div>
+        <h3 style="font-family:var(--font-head); margin-bottom:0.5rem;">Sistemas mal condicionados</h3>
+        <p style="font-size:0.75rem; color:var(--muted);">Rumores de desabastecimiento. Número de condición, perturbación de datos.</p>
+      </a>
+      <a href="escenario-g.html" class="card scenario-card" style="text-decoration:none; color:inherit;">
+        <div class="scenario-badge" style="background:rgba(0,245,160,0.15); color:var(--neon-green);">Escenario G</div>
+        <h3 style="font-family:var(--font-head); margin-bottom:0.5rem;">Difusión social</h3>
+        <p style="font-size:0.75rem; color:var(--muted);">Modelo NMD de dinámica de opinión. Heun, RK4.</p>
+      </a>
+    </div>
+  </section>
+
+  <!-- Conclusiones (resumen) -->
+  <section id="conclusiones" class="section">
+    <div class="section-header"><h2 class="section-title">◎ Conclusiones y limitaciones</h2></div>
+    <div class="card-grid">
+      <div class="card"><strong>Utilidad de los métodos:</strong> Los métodos iterativos (Gauss-Seidel, RK4, Simpson) ofrecen mejor relación precisión/costo computacional.</div>
+      <div class="card"><strong>Limitaciones:</strong> Los modelos no incorporan variables estocásticas ni datos reales en tiempo real; son simplificaciones deterministas.</div>
+      <div class="card"><strong>Mejoras futuras:</strong> Conexión a APIs de precios, simulación Monte Carlo y visualización geoespacial.</div>
+    </div>
+  </section>
+
+  <!-- Referencias -->
+  <section id="referencias" class="section">
+    <div class="section-header"><h2 class="section-title">📚 Referencias</h2></div>
+    <div class="card">
+      <ul style="margin-left:1.5rem;color:var(--muted)">
+        <li>Burden, R.L. & Faires, J.D. (2010). <em>Análisis Numérico</em>. Cengage Learning.</li>
+        <li>Chapra, S.C. (2018). <em>Métodos Numéricos para Ingenieros</em>. McGraw-Hill.</li>
+        <li>Desafío Final de Métodos Numéricos (2025). Guía de escenarios.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>SimNum — Proyecto Final de Métodos Numéricos | Publicado bajo licencia académica</p>
+    <p>Repositorio Git: <a href="#" style="color:var(--neon-yellow)">[enlace pendiente]</a> | Página web: <a href="#" style="color:var(--neon-green)">[enlace pendiente]</a></p>
+  </footer>
+
+</main>
+</div>
+
+<script>
+  // Hamburguesa y cierre automático en móvil
+  const hamburger = document.getElementById('hamburger');
+  const sidebar = document.getElementById('sidebar');
+  if (hamburger) {
+    hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
+  }
+  // Cerrar sidebar al hacer clic en un enlace (móvil)
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => {
+      if (window.innerWidth <= 900) sidebar.classList.remove('open');
+    });
+  });
+</script>
+</body>
+</html>

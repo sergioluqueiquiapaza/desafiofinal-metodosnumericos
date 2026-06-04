@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimNum — Escenario A: Sistemas de Ecuaciones Lineales</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ========== ESTILOS BASE (igual que antes, pero aseguro consistencia) ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #07080d;
+      --surface:   #0e1018;
+      --card:      #13161f;
+      --border:    #1e2436;
+      --border2:   #2a334d;
+      --neon-yellow: #ffe033;
+      --neon-green:  #00f5a0;
+      --neon-pink:   #ff3dac;
+      --neon-blue:   #3db8ff;
+      --neon-purple: #b060ff;
+      --neon-orange: #ff6a2b;
+      --text:  #edf0f8;
+      --muted: #5a6480;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --radius: 10px;
+      --gap:    1.5rem;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #2a334d; border-radius: 3px; }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse 600px 400px at 10% 20%, rgba(255,224,51,.06) 0%, transparent 70%),
+                  radial-gradient(ellipse 500px 350px at 90% 70%, rgba(176,96,255,.07) 0%, transparent 70%),
+                  radial-gradient(ellipse 400px 300px at 50% 100%, rgba(0,245,160,.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .page-wrap { position: relative; z-index: 1; }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 240px;
+      height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 2rem 1.25rem;
+      z-index: 100;
+      overflow-y: auto;
+    }
+    .sidebar-logo {
+      font-family: var(--font-head);
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.25rem;
+    }
+    .sidebar-tagline {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      text-transform: uppercase;
+    }
+    .nav-section-label {
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin: 1.25rem 0 0.5rem;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.78rem;
+      transition: all .2s;
+      border: 1px solid transparent;
+    }
+    .nav-link:hover, .nav-link.active {
+      background: var(--card);
+      border-color: var(--border2);
+      color: var(--text);
+    }
+    .nav-link.active { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    /* Main */
+    .main {
+      margin-left: 240px;
+      min-height: 100vh;
+      padding: 2.5rem 2.5rem 4rem;
+    }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); transition: transform .25s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; padding: 1.25rem; padding-top: 4rem; }
+      .hamburger { display: flex; align-items: center; position: fixed; top: 1rem; left: 1rem; z-index: 200; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 0.5rem 0.65rem; cursor: pointer; color: var(--text); font-size: 1.1rem; }
+    }
+    .hamburger { display: none; }
+
+    .section {
+      margin-bottom: 3rem;
+      scroll-margin-top: 2rem;
+    }
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border2);
+    }
+    .section-title {
+      font-family: var(--font-head);
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: var(--gap);
+    }
+    .context-box {
+      background: rgba(61,184,255,.05);
+      border: 1px solid rgba(61,184,255,.2);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.85rem;
+      color: #a8c8e8;
+    }
+    .info-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      padding: 0.2rem 0.65rem;
+      border-radius: 20px;
+      border: 1px solid;
+      margin-right: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .badge-yellow { color: var(--neon-yellow); border-color: rgba(255,224,51,.5); background: rgba(255,224,51,.1); }
+    .form-group { margin-bottom: 1rem; }
+    .form-label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+    .form-input, .form-select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      padding: 0.55rem 0.85rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.25rem;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all .18s;
+      text-transform: uppercase;
+    }
+    .btn-primary {
+      background: var(--neon-yellow);
+      color: #0a0800;
+      box-shadow: 0 0 16px rgba(255,224,51,.3);
+    }
+    .btn-primary:hover {
+      background: #ffea66;
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border2);
+    }
+    .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    .result-panel {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    .result-title {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    .result-value {
+      font-family: var(--font-head);
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--neon-yellow);
+    }
+    .matrix-grid { display: flex; flex-direction: column; gap: 4px; }
+    .matrix-row { display: flex; gap: 4px; }
+    .matrix-cell {
+      width: 70px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 4px;
+      color: var(--neon-green);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 0.4rem 0.5rem;
+      text-align: center;
+    }
+    .table-wrap { overflow-x: auto; margin-top: 1rem; border: 1px solid var(--border2); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+    th { padding: 0.65rem 1rem; text-align: left; font-size: 0.6rem; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border2); }
+    td { padding: 0.5rem 1rem; border-bottom: 1px solid rgba(30,36,54,.7); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; color: var(--neon-green); }
+    .chart-wrap { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; }
+    .interpretation-box {
+      background: rgba(0,245,160,.05);
+      border-left: 3px solid var(--neon-green);
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-top: 1rem;
+      font-size: 0.85rem;
+    }
+    .math-explanation {
+      background: rgba(176,96,255,.05);
+      border-left: 3px solid var(--neon-purple);
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-top: 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+    .analysis-box {
+      background: rgba(255,224,51,.05);
+      border-left: 3px solid var(--neon-yellow);
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-top: 1rem;
+    }
+    .footer {
+      margin-top: 3rem;
+      padding: 1.5rem 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .loading-spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,224,51,.25);
+      border-top-color: var(--neon-yellow);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      margin-right: 0.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-message {
+      background: rgba(255,61,172,.15);
+      border-left: 3px solid var(--neon-pink);
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius);
+      color: var(--neon-pink);
+      font-size: 0.75rem;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">SimNum</div>
+  <div class="sidebar-tagline">Métodos Numéricos · Crisis Simulada</div>
+  <span class="nav-section-label">Navegación</span>
+  <a href="index.html" class="nav-link">⬡ Inicio</a>
+  <a href="escenario-a.html" class="nav-link active">A. Sistemas Lineales</a>
+  <a href="escenario-b.html" class="nav-link">B. EDO (Reservas)</a>
+  <a href="escenario-c.html" class="nav-link">C. Interpolación</a>
+  <a href="escenario-d.html" class="nav-link">D. Integración</a>
+  <a href="escenario-e.html" class="nav-link">E. Raíces</a>
+  <a href="escenario-f.html" class="nav-link">F. Mal Condicionados</a>
+  <a href="escenario-g.html" class="nav-link">G. Difusión Social</a>
+  <div class="sidebar-footer">Desafío Final — Métodos Numéricos<br/>Simulación de Crisis · 2025</div>
+</nav>
+
+<div class="page-wrap">
+<main class="main">
+
+  <div class="section-header">
+    <h1 class="section-title">Escenario A: Optimización del abastecimiento y red de transporte</h1>
+  </div>
+
+  <div class="info-row">
+    <span class="info-badge badge-yellow">Jacobi</span>
+    <span class="info-badge badge-yellow">Gauss-Seidel</span>
+    <span class="info-badge badge-yellow">SOR</span>
+    <span class="info-badge badge-yellow">LU</span>
+    <span class="info-badge badge-yellow">Gradiente Conjugado</span>
+  </div>
+
+  <div class="context-box">
+    <p><strong>Contexto real:</strong> Una ciudad necesita distribuir combustible desde 3 plantas de acopio hacia 3 zonas (Norte, Centro, Sur). El sistema de ecuaciones lineales Ax = b modela las cantidades enviadas (miles de litros), considerando demandas mínimas, capacidades de rutas y posibles bloqueos. La solución indica cuánto debe enviar cada planta a cada zona para satisfacer la demanda minimizando costos.</p>
+    <p><strong>Preguntas que responde esta simulación:</strong> ¿Cuánto enviar a cada zona? ¿Qué zona se ve más afectada por un bloqueo? ¿El sistema es estable? ¿La solución cambia mucho si la demanda aumenta? A continuación, ejecute el método y obtenga un análisis completo.</p>
+  </div>
+
+  <!-- Panel principal -->
+  <div class="card-grid">
+    <div class="card">
+      <div class="result-title">⚙️ Configuración del sistema Ax = b</div>
+      <div class="form-group">
+        <label class="form-label">Tamaño del sistema</label>
+        <select class="form-select" id="size">
+          <option value="3" selected>3×3 (3 plantas, 3 zonas)</option>
+          <option value="4">4×4 (4 plantas, 4 zonas)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Método numérico</label>
+        <select class="form-select" id="method">
+          <option value="jacobi">Jacobi</option>
+          <option value="gauss-seidel">Gauss-Seidel</option>
+          <option value="sor">SOR (relajación)</option>
+          <option value="lu">Factorización LU</option>
+          <option value="cg">Gradiente Conjugado</option>
+        </select>
+      </div>
+      <div class="form-group" id="omegaGroup" style="display:none">
+        <label class="form-label">Factor de relajación ω (SOR)</label>
+        <input type="number" class="form-input" id="omega" value="1.2" step="0.05" min="0.1" max="1.99">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tolerancia</label>
+        <input type="number" class="form-input" id="tol" value="0.0001" step="0.00001">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Máx. iteraciones</label>
+        <input type="number" class="form-input" id="maxiter" value="100" min="10">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Escenario de bloqueo</label>
+        <select class="form-select" id="scenario">
+          <option value="normal">Normal (sin bloqueo)</option>
+          <option value="ruta-norte">Bloqueo en ruta a Zona Norte</option>
+          <option value="ruta-sur">Bloqueo en ruta a Zona Sur</option>
+          <option value="demanda-alta">Aumento de demanda +30%</option>
+        </select>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="runBtn">▶ Ejecutar simulación</button>
+        <button class="btn btn-secondary" id="resetBtn">↺ Reiniciar matriz</button>
+      </div>
+      <div id="loading" class="loading-spinner" style="display:none"></div>
+      <div id="errorMsg" class="error-message" style="display:none"></div>
+    </div>
+
+    <div class="card">
+      <div class="result-title">📊 Matriz A (coeficientes de costos/capacidades)</div>
+      <div id="matrixA" class="matrix-grid"></div>
+      <div style="margin-top:1rem">
+        <div class="result-title">📈 Vector b (demanda por zona)</div>
+        <div id="vectorB" class="matrix-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resultados numéricos y gráfico -->
+  <div class="card-grid" style="margin-top:var(--gap)">
+    <div>
+      <div class="result-panel">
+        <div class="result-title">🧮 Solución x (miles de litros por zona)</div>
+        <div id="solutionDisplay" style="font-size:0.85rem; color:var(--muted)">— Ejecute un método —</div>
+      </div>
+      <div id="algorithmExplanation" class="math-explanation">
+        <strong>📐 Explicación del algoritmo:</strong> Seleccione un método y ejecute para ver la descripción matemática y los pasos.
+      </div>
+    </div>
+    <div>
+      <div class="chart-wrap">
+        <div class="result-title">📊 Distribución por zona (primeras 3 zonas)</div>
+        <canvas id="barChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de iteraciones -->
+  <div style="margin-top:var(--gap)">
+    <div class="result-title">📋 Tabla de iteraciones (métodos iterativos)</div>
+    <div class="table-wrap">
+      <table id="iterTable">
+        <thead><tr><th>#</th><th>x₁</th><th>x₂</th><th>x₃</th><th>Error</th></tr></thead>
+        <tbody id="iterBody"><tr><td colspan="5" style="text-align:center">Sin datos aún</td></tr></tbody>
+       </table>
+    </div>
+  </div>
+
+  <!-- ANÁLISIS COMPLETO (responde a todas las preguntas) -->
+  <div class="analysis-box" id="fullAnalysis">
+    <strong>🔍 ANÁLISIS COMPLETO DE LA SIMULACIÓN</strong><br/>
+    <em>Los resultados detallados aparecerán aquí después de ejecutar el método.</em>
+  </div>
+
+  <footer class="footer">
+    <p>SimNum — Escenario A: Sistemas de Ecuaciones Lineales | Métodos numéricos aplicados a la logística de crisis</p>
+  </footer>
+</main>
+</div>
+
+<script>
+  // ==================== LÓGICA COMPLETA DEL ESCENARIO A ====================
+  (function() {
+    // ---------- Generar matriz dinámica ----------
+    function buildMatrix(n) {
+      const defaults = {
+        3: { A: [[10,5,3],[4,12,6],[2,3,11]], b: [200,180,150] },
+        4: { A: [[10,5,3,2],[4,12,6,1],[2,3,11,4],[1,2,4,9]], b: [200,180,150,120] }
+      };
+      const data = defaults[n] || defaults[3];
+      const containerA = document.getElementById('matrixA');
+      const containerB = document.getElementById('vectorB');
+      containerA.innerHTML = '';
+      containerB.innerHTML = '';
+
+      for (let i = 0; i < n; i++) {
+        const row = document.createElement('div');
+        row.className = 'matrix-row';
+        for (let j = 0; j < n; j++) {
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.className = 'matrix-cell';
+          inp.value = data.A[i][j];
+          inp.dataset.row = i; inp.dataset.col = j;
+          row.appendChild(inp);
+        }
+        containerA.appendChild(row);
+      }
+
+      const bRow = document.createElement('div');
+      bRow.className = 'matrix-row';
+      for (let i = 0; i < n; i++) {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.className = 'matrix-cell';
+        inp.value = data.b[i];
+        inp.dataset.idx = i;
+        bRow.appendChild(inp);
+      }
+      containerB.appendChild(bRow);
+    }
+
+    function getMatrixAndVector() {
+      const n = parseInt(document.getElementById('size').value);
+      const A = Array(n).fill().map(() => Array(n).fill(0));
+      const rows = document.querySelectorAll('#matrixA .matrix-row');
+      for (let i = 0; i < n; i++) {
+        const cells = rows[i].querySelectorAll('.matrix-cell');
+        for (let j = 0; j < n; j++) {
+          A[i][j] = parseFloat(cells[j].value) || 0;
+        }
+      }
+      const bRow = document.querySelector('#vectorB .matrix-row');
+      const b = [];
+      const bCells = bRow.querySelectorAll('.matrix-cell');
+      for (let i = 0; i < n; i++) {
+        b.push(parseFloat(bCells[i].value) || 0);
+      }
+      // Aplicar escenario
+      const scenario = document.getElementById('scenario').value;
+      if (scenario === 'ruta-norte') b[0] *= 1.5;
+      else if (scenario === 'ruta-sur') b[2] *= 1.5;
+      else if (scenario === 'demanda-alta') for (let i=0; i<b.length; i++) b[i] *= 1.3;
+      return { A, b, n, scenario };
+    }
+
+    // ---------- Métodos numéricos ----------
+    function normInf(v) { return Math.max(...v.map(Math.abs)); }
+
+    function solveJacobi(A, b, tol, maxIter) {
+      const n = A.length;
+      let x = Array(n).fill(0);
+      let iter = 0;
+      const history = [];
+      while (iter < maxIter) {
+        const xnew = [...x];
+        for (let i = 0; i < n; i++) {
+          let sum = 0;
+          for (let j = 0; j < n; j++) if (j !== i) sum += A[i][j] * x[j];
+          xnew[i] = (b[i] - sum) / A[i][i];
+        }
+        const error = normInf(xnew.map((v,i) => v - x[i]));
+        history.push({ iter: iter+1, x: [...xnew], error });
+        if (error < tol) break;
+        x = xnew;
+        iter++;
+      }
+      return { solution: x, iterations: history, converged: iter < maxIter };
+    }
+
+    function solveGaussSeidel(A, b, tol, maxIter) {
+      const n = A.length;
+      let x = Array(n).fill(0);
+      let iter = 0;
+      const history = [];
+      while (iter < maxIter) {
+        const xold = [...x];
+        for (let i = 0; i < n; i++) {
+          let sum1 = 0, sum2 = 0;
+          for (let j = 0; j < i; j++) sum1 += A[i][j] * x[j];
+          for (let j = i+1; j < n; j++) sum2 += A[i][j] * xold[j];
+          x[i] = (b[i] - sum1 - sum2) / A[i][i];
+        }
+        const error = normInf(x.map((v,i) => v - xold[i]));
+        history.push({ iter: iter+1, x: [...x], error });
+        if (error < tol) break;
+        iter++;
+      }
+      return { solution: x, iterations: history, converged: iter < maxIter };
+    }
+
+    function solveSOR(A, b, omega, tol, maxIter) {
+      const n = A.length;
+      let x = Array(n).fill(0);
+      let iter = 0;
+      const history = [];
+      while (iter < maxIter) {
+        const xold = [...x];
+        for (let i = 0; i < n; i++) {
+          let sum1 = 0, sum2 = 0;
+          for (let j = 0; j < i; j++) sum1 += A[i][j] * x[j];
+          for (let j = i+1; j < n; j++) sum2 += A[i][j] * xold[j];
+          x[i] = (1 - omega) * xold[i] + omega * (b[i] - sum1 - sum2) / A[i][i];
+        }
+        const error = normInf(x.map((v,i) => v - xold[i]));
+        history.push({ iter: iter+1, x: [...x], error });
+        if (error < tol) break;
+        iter++;
+      }
+      return { solution: x, iterations: history, converged: iter < maxIter };
+    }
+
+    function solveLU(A, b) {
+      const n = A.length;
+      const L = Array(n).fill().map(() => Array(n).fill(0));
+      const U = Array(n).fill().map(() => Array(n).fill(0));
+      for (let i = 0; i < n; i++) {
+        for (let j = i; j < n; j++) {
+          let sum = 0;
+          for (let k = 0; k < i; k++) sum += L[i][k] * U[k][j];
+          U[i][j] = A[i][j] - sum;
+        }
+        for (let j = i; j < n; j++) {
+          if (i === j) L[i][i] = 1;
+          else {
+            let sum = 0;
+            for (let k = 0; k < i; k++) sum += L[j][k] * U[k][i];
+            L[j][i] = (A[j][i] - sum) / U[i][i];
+          }
+        }
+      }
+      const y = Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
+        let sum = 0;
+        for (let j = 0; j < i; j++) sum += L[i][j] * y[j];
+        y[i] = b[i] - sum;
+      }
+      const x = Array(n).fill(0);
+      for (let i = n-1; i >= 0; i--) {
+        let sum = 0;
+        for (let j = i+1; j < n; j++) sum += U[i][j] * x[j];
+        x[i] = (y[i] - sum) / U[i][i];
+      }
+      return { solution: x, iterations: [], converged: true };
+    }
+
+    function solveCG(A, b, tol, maxIter) {
+      const n = A.length;
+      let x = Array(n).fill(0);
+      let r = b.map((bi,i) => bi - A[i].reduce((s,aij,j) => s + aij * x[j], 0));
+      let p = [...r];
+      let rsold = r.reduce((s,ri) => s + ri*ri, 0);
+      let iter = 0;
+      const history = [];
+      while (iter < maxIter && Math.sqrt(rsold) > tol) {
+        const Ap = A.map(row => row.reduce((s,aij,j) => s + aij * p[j], 0));
+        const alpha = rsold / p.reduce((s,pi,i) => s + pi * Ap[i], 0);
+        for (let i = 0; i < n; i++) {
+          x[i] += alpha * p[i];
+          r[i] -= alpha * Ap[i];
+        }
+        const rsnew = r.reduce((s,ri) => s + ri*ri, 0);
+        const beta = rsnew / rsold;
+        for (let i = 0; i < n; i++) p[i] = r[i] + beta * p[i];
+        rsold = rsnew;
+        iter++;
+        history.push({ iter, x: [...x], error: Math.sqrt(rsold) });
+      }
+      return { solution: x, iterations: history, converged: iter < maxIter };
+    }
+
+    // Calcular número de condición (norma infinito aproximada)
+    function conditionNumber(A) {
+      const n = A.length;
+      const normA = Math.max(...A.map(row => row.reduce((s,v) => s + Math.abs(v), 0)));
+      // Calcular inversa aproximada con LU
+      const I = Array(n).fill().map((_,i) => Array(n).fill().map((_,j) => i===j?1:0));
+      const inv = [];
+      for (let col = 0; col < n; col++) {
+        const bCol = I.map(row => row[col]);
+        const sol = solveLU(A, bCol);
+        inv.push(sol.solution);
+      }
+      const invT = inv[0].map((_,i) => inv.map(row => row[i]));
+      const normInv = Math.max(...invT.map(row => row.reduce((s,v) => s + Math.abs(v), 0)));
+      return normA * normInv;
+    }
+
+    // ---------- Actualizar UI y análisis completo ----------
+    let barChart = null;
+
+    function updateFullAnalysis(result, methodName, A, b, scenario, omegaVal) {
+      const sol = result.solution;
+      const n = sol.length;
+      const cond = conditionNumber(A);
+      const isStable = cond < 1000;
+      const stabilityText = isStable ? "BIEN CONDICIONADO (estable)" : "MAL CONDICIONADO (muy sensible)";
+
+      // Respuestas a preguntas
+      let bloqueoEffect = "";
+      let zonaAfectada = "";
+      let sensibilidad = "";
+      if (scenario === 'ruta-norte') {
+        bloqueoEffect = "La demanda en Zona Norte aumentó un 50% por bloqueo. Las cantidades enviadas a esa zona se incrementaron, pero el sistema reasigna recursos.";
+        zonaAfectada = "Zona Norte es la más afectada, su demanda se dispara.";
+        sensibilidad = "El sistema es "+stabilityText+". Con κ="+cond.toFixed(2)+", los cambios en demanda se amplifican en la solución.";
+      } else if (scenario === 'ruta-sur') {
+        bloqueoEffect = "Bloqueo en Zona Sur: su demanda aumentó 50%.";
+        zonaAfectada = "Zona Sur es la más perjudicada.";
+        sensibilidad = "Sensibilidad: "+stabilityText;
+      } else if (scenario === 'demanda-alta') {
+        bloqueoEffect = "Demanda general aumentada 30%. La solución escala aproximadamente en la misma proporción, pero puede haber redistribución.";
+        zonaAfectada = "Todas las zonas requieren más recursos; la más demandante es la que originalmente tenía mayor valor.";
+        sensibilidad = "El sistema responde linealmente: la solución se multiplica cerca del factor de aumento si la matriz es estable.";
+      } else {
+        bloqueoEffect = "Sin bloqueos. La distribución se realiza según la demanda original.";
+        zonaAfectada = "Ninguna zona sufre alteración extraordinaria.";
+        sensibilidad = "El sistema es "+stabilityText+". Número de condición κ="+cond.toFixed(2)+". Si κ es alto, pequeños cambios en demanda pueden causar grandes variaciones en la solución.";
+      }
+
+      // Construir análisis detallado
+      const analysisDiv = document.getElementById('fullAnalysis');
+      analysisDiv.innerHTML = `
+        <strong>🔍 ANÁLISIS COMPLETO DE LA SIMULACIÓN</strong><br/><br/>
+        <strong>📌 Método utilizado:</strong> ${methodName}${methodName === 'SOR' ? ` (ω=${omegaVal})` : ''}<br/>
+        <strong>✅ Convergencia:</strong> ${result.converged ? 'El método convergió dentro de la tolerancia.' : 'No alcanzó la tolerancia en el máximo de iteraciones.'}<br/>
+        <strong>🧮 Solución obtenida (miles de litros):</strong><br/>
+        ${sol.map((v,i) => `&nbsp;&nbsp;x<sub>${i+1}</sub> = ${v.toFixed(4)}`).join('<br/>')}<br/><br/>
+        <strong>❓ Respuestas a las preguntas del desafío:</strong><br/>
+        • <strong>¿Cuánto debe enviarse a cada zona?</strong> Los valores x son las cantidades óptimas. Por ejemplo, para zona 1: ${sol[0]?.toFixed(2) || 0} miles de litros.<br/>
+        • <strong>¿Qué pasa si una ruta se bloquea?</strong> ${bloqueoEffect}<br/>
+        • <strong>¿Qué zona queda más afectada?</strong> ${zonaAfectada}<br/>
+        • <strong>¿El sistema es estable o sensible a pequeños cambios?</strong> ${sensibilidad}<br/>
+        • <strong>¿La solución cambia mucho si la demanda aumenta?</strong> Con demanda alta (+30%), la solución se incrementa aproximadamente un ${scenario === 'demanda-alta' ? '30%' : '—'} (ver valores). El número de condición indica amplificación.<br/><br/>
+        <strong>📐 Interpretación crítica:</strong> El modelo lineal supone relaciones proporcionales, lo cual es una simplificación. En la realidad, los costos de transporte y las restricciones pueden ser no lineales. La elección del método numérico afecta la velocidad de convergencia; los métodos iterativos son útiles para sistemas grandes, mientras que LU es directo y exacto (hasta errores de redondeo). El gradiente conjugado es eficiente para matrices simétricas definidas positivas.<br/><br/>
+        <strong>⚠️ Limitaciones del modelo:</strong> No considera inventarios, tiempos de entrega ni múltiples productos. La matriz puede no ser diagonalmente dominante, lo que afecta la convergencia de Jacobi y Gauss-Seidel. Además, el número de condición alto indica sensibilidad a errores en los datos.<br/><br/>
+        <strong>📊 Conclusión del escenario:</strong> La herramienta permite visualizar cómo se redistribuye el abastecimiento ante bloqueos o aumentos de demanda. Se recomienda usar métodos con buena convergencia (Gauss-Seidel o SOR) y verificar la estabilidad mediante el número de condición.
+      `;
+    }
+
+    function updateUI(result, methodName, n, A, b, scenario, omegaVal=null) {
+      const sol = result.solution;
+      const solDiv = document.getElementById('solutionDisplay');
+      solDiv.innerHTML = sol.map((v,i) => `x<sub>${i+1}</sub> = ${v.toFixed(4)}`).join('<br>');
+
+      // Gráfico
+      if (barChart) barChart.destroy();
+      const ctx = document.getElementById('barChart').getContext('2d');
+      barChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Zona Norte', 'Zona Centro', 'Zona Sur'],
+          datasets: [{ label: 'Cantidad enviada (miles de litros)', data: sol.slice(0,3), backgroundColor: '#ffe03388', borderColor: '#ffe033', borderWidth: 1 }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      // Tabla de iteraciones
+      const tbody = document.getElementById('iterBody');
+      if (result.iterations && result.iterations.length > 0) {
+        tbody.innerHTML = result.iterations.map(iter => `
+          <tr>
+            <td class="num">${iter.iter}</td>
+            ${iter.x.slice(0,3).map(v => `<td class="num">${v.toFixed(6)}</td>`).join('')}
+            <td class="num">${iter.error.toExponential(4)}</td>
+           </tr>
+        `).join('');
+      } else {
+        tbody.innerHTML = '<tr><td colspan="5">Método directo (sin iteraciones)</td></tr>';
+      }
+
+      // Explicación del algoritmo
+      const algoDiv = document.getElementById('algorithmExplanation');
+      let algoText = '';
+      switch (methodName) {
+        case 'Jacobi': algoText = 'Jacobi: Actualiza cada variable usando los valores de la iteración anterior. Convergencia lineal, requiere que la matriz sea diagonalmente dominante.';
+          break;
+        case 'Gauss-Seidel': algoText = 'Gauss-Seidel: Utiliza valores ya actualizados en la misma iteración, lo que acelera la convergencia respecto a Jacobi.';
+          break;
+        case 'SOR': algoText = `SOR (ω=${omegaVal}): Introduce un factor de relajación para acelerar la convergencia. ω>1 (sobrerrelajación) es común.`;
+          break;
+        case 'LU': algoText = 'Factorización LU: Descompone A en L (triangular inferior) y U (triangular superior), luego resuelve dos sistemas triangulares. Método directo y estable.';
+          break;
+        case 'Gradiente Conjugado': algoText = 'Gradiente Conjugado: Método iterativo para matrices simétricas definidas positivas. Minimiza el error en direcciones conjugadas.';
+          break;
+        default: algoText = 'Método seleccionado.';
+      }
+      algoDiv.innerHTML = `<strong>📐 Explicación del algoritmo (${methodName}):</strong> ${algoText}<br/><br/>
+        <strong>Pasos del método:</strong> ${methodName === 'Jacobi' ? '1. Inicializar x=0. 2. Calcular nuevo x usando valores anteriores. 3. Evaluar error. 4. Repetir hasta tolerancia.' : 
+        methodName === 'Gauss-Seidel' ? '1. Inicializar x. 2. Actualizar cada componente usando los valores más recientes. 3. Calcular error. 4. Iterar.' :
+        methodName === 'SOR' ? '1. Inicializar x. 2. Aplicar fórmula de relajación. 3. Verificar convergencia.' :
+        methodName === 'LU' ? '1. Descomponer A = L·U. 2. Resolver Ly = b. 3. Resolver Ux = y.' :
+        '1. Inicializar x=0, r=b, p=r. 2. Calcular paso α. 3. Actualizar x y r. 4. Calcular β y nueva dirección p. 5. Repetir.'}`;
+
+      // Llamar al análisis completo
+      updateFullAnalysis(result, methodName, A, b, scenario, omegaVal);
+    }
+
+    // ---------- Control principal ----------
+    document.getElementById('size').addEventListener('change', function() {
+      buildMatrix(parseInt(this.value));
+    });
+    document.getElementById('resetBtn').addEventListener('click', function() {
+      buildMatrix(parseInt(document.getElementById('size').value));
+    });
+    document.getElementById('method').addEventListener('change', function() {
+      document.getElementById('omegaGroup').style.display = this.value === 'sor' ? 'block' : 'none';
+    });
+
+    document.getElementById('runBtn').addEventListener('click', function() {
+      const loading = document.getElementById('loading');
+      const errorDiv = document.getElementById('errorMsg');
+      loading.style.display = 'inline-block';
+      errorDiv.style.display = 'none';
+      setTimeout(() => {
+        try {
+          const { A, b, n, scenario } = getMatrixAndVector();
+          const method = document.getElementById('method').value;
+          const tol = parseFloat(document.getElementById('tol').value);
+          const maxIter = parseInt(document.getElementById('maxiter').value);
+          let result;
+          let methodName = '';
+          let omegaVal = null;
+          switch (method) {
+            case 'jacobi': result = solveJacobi(A, b, tol, maxIter); methodName = 'Jacobi'; break;
+            case 'gauss-seidel': result = solveGaussSeidel(A, b, tol, maxIter); methodName = 'Gauss-Seidel'; break;
+            case 'sor':
+              omegaVal = parseFloat(document.getElementById('omega').value);
+              result = solveSOR(A, b, omegaVal, tol, maxIter);
+              methodName = 'SOR';
+              break;
+            case 'lu': result = solveLU(A, b); methodName = 'LU'; break;
+            case 'cg': result = solveCG(A, b, tol, maxIter); methodName = 'Gradiente Conjugado'; break;
+            default: throw new Error('Método no válido');
+          }
+          updateUI(result, methodName, n, A, b, scenario, omegaVal);
+        } catch (err) {
+          errorDiv.style.display = 'block';
+          errorDiv.innerText = `Error: ${err.message}. Verifique que la matriz sea invertible y los datos sean correctos.`;
+        } finally {
+          loading.style.display = 'none';
+        }
+      }, 30);
+    });
+
+    // Inicializar
+    buildMatrix(3);
+    const ctx = document.getElementById('barChart').getContext('2d');
+    barChart = new Chart(ctx, {
+      type: 'bar',
+      data: { labels: ['Zona Norte', 'Zona Centro', 'Zona Sur'], datasets: [{ label: 'Cantidad enviada', data: [0,0,0], backgroundColor: '#ffe03388' }] },
+      options: { responsive: true }
+    });
+  })();
+
+  // Hamburguesa
+  const hamburger = document.getElementById('hamburger');
+  const sidebar = document.getElementById('sidebar');
+  if (hamburger) hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => { if (window.innerWidth <= 900) sidebar.classList.remove('open'); });
+  });
+</script>
+</body>
+</html>
