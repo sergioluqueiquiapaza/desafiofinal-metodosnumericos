@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Escenario F — Sistemas mal condicionados</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+	<style>
+		*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+		:root { --bg:#07080d; --surface:#0e1018; --card:#13161f; --border:#1e2436; --border2:#2a334d; --neon-yellow:#ffe033; --neon-green:#00f5a0; --neon-pink:#ff3dac; --neon-blue:#3db8ff; --neon-purple:#b060ff; --neon-orange:#ff6a2b; --text:#edf0f8; --muted:#5a6480; --font-head:'Syne',sans-serif; --font-mono:'Space Mono',monospace; --radius:10px; --gap:1.25rem; }
+		html { scroll-behavior: smooth; }
+		body { background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: 14px; line-height: 1.7; overflow-x: hidden; }
+		body::before, body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+		body::before { background: radial-gradient(ellipse 600px 400px at 10% 20%, rgba(255,224,51,.06) 0%, transparent 70%), radial-gradient(ellipse 500px 350px at 90% 70%, rgba(176,96,255,.07) 0%, transparent 70%), radial-gradient(ellipse 400px 300px at 50% 100%, rgba(0,245,160,.05) 0%, transparent 70%), radial-gradient(ellipse 300px 200px at 80% 10%, rgba(255,106,43,.06) 0%, transparent 70%); }
+		body::after { background-image: linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px); background-size: 36px 36px; }
+		.page-wrap { position: relative; z-index: 1; }
+		.sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 2rem 1.25rem; z-index: 100; overflow-y: auto; }
+		.sidebar-logo { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; letter-spacing: -0.03em; margin-bottom: 0.25rem; }
+		.sidebar-tagline { font-size: 0.7rem; color: var(--muted); margin-bottom: 2rem; text-transform: uppercase; letter-spacing: 0.08em; }
+		.nav-section-label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 1.25rem 0 0.5rem; }
+		.nav-link { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: var(--radius); color: var(--muted); text-decoration: none; font-size: 0.78rem; transition: all .2s; border: 1px solid transparent; }
+		.nav-link:hover, .nav-link.active { background: var(--card); border-color: var(--border2); color: var(--text); }
+		.nav-link.active { border-color: var(--neon-orange); color: var(--neon-orange); text-shadow: 0 0 12px rgba(255,106,43,.35); }
+		.sidebar-footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.65rem; color: var(--muted); }
+		.main { margin-left: 240px; min-height: 100vh; padding: 2.5rem 2.5rem 4rem; }
+		.hamburger { display: none; }
+		#hero { padding: 3rem 0 3.5rem; border-bottom: 1px solid var(--border); margin-bottom: 3rem; }
+		.hero-label { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--neon-orange); border: 1px solid rgba(255,106,43,.25); background: rgba(255,106,43,.08); padding: 0.25rem 0.75rem; border-radius: 20px; margin-bottom: 1.25rem; }
+		.hero-title { font-family: var(--font-head); font-size: clamp(2.2rem, 4vw, 3.4rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.04em; margin-bottom: 1rem; max-width: 760px; }
+		.hero-title em { font-style: normal; background: linear-gradient(90deg, var(--neon-orange), var(--neon-pink)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+		.hero-desc { color: var(--muted); max-width: 760px; font-size: 0.9rem; line-height: 1.8; margin-bottom: 1.75rem; }
+		.hero-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+		.stat { min-width: 120px; padding: 0.85rem 1rem; border: 1px solid var(--border2); border-radius: var(--radius); background: rgba(19,22,31,.75); }
+		.stat-value { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; color: var(--neon-yellow); display: block; }
+		.stat-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+		.section { margin-bottom: 3.25rem; scroll-margin-top: 2rem; }
+		.section-header { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border2); }
+		.section-title { font-family: var(--font-head); font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+		.card { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1.25rem; position: relative; overflow: hidden; }
+		.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--gap); }
+		.context-box { background: rgba(255,106,43,.06); border: 1px solid rgba(255,106,43,.18); border-radius: var(--radius); padding: 1rem 1.15rem; margin-bottom: 1rem; color: #e3c1aa; }
+		.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.8rem; }
+		.field { display: flex; flex-direction: column; gap: 0.35rem; }
+		.field label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+		.field input, .field select { width: 100%; background: #0b0d14; border: 1px solid var(--border2); color: var(--text); border-radius: 8px; padding: 0.7rem 0.8rem; font: inherit; outline: none; }
+		.field input:focus, .field select:focus { border-color: var(--neon-orange); box-shadow: 0 0 0 3px rgba(255,106,43,.15); }
+		.btn-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+		.btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.62rem 1.1rem; border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; cursor: pointer; border: none; transition: all .18s; text-transform: uppercase; letter-spacing: 0.06em; text-decoration: none; }
+		.btn-primary { background: var(--neon-orange); color: #120500; box-shadow: 0 0 16px rgba(255,106,43,.28); }
+		.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 24px rgba(255,106,43,.45); }
+		.btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+		.btn-secondary:hover { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+		.result-banner { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+		.result-box { border: 1px solid var(--border2); background: rgba(7,8,13,.55); border-radius: 10px; padding: 0.9rem; }
+		.result-label { display: block; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 0.35rem; }
+		.result-value { font-family: var(--font-head); font-size: 1rem; font-weight: 700; }
+		.table-wrap { overflow-x: auto; }
+		table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+		th, td { border-bottom: 1px solid var(--border); padding: 0.55rem 0.6rem; text-align: left; white-space: nowrap; }
+		th { color: var(--neon-yellow); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; }
+		td { color: var(--text); }
+		.muted { color: var(--muted); }
+		.chart-card { min-height: 360px; }
+		.footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); text-align: center; font-size: 0.7rem; color: var(--muted); }
+		@media (max-width: 900px) {
+			.sidebar { transform: translateX(-100%); transition: transform .25s; }
+			.sidebar.open { transform: translateX(0); }
+			.main { margin-left: 0; padding: 1.25rem; padding-top: 4rem; }
+			.hamburger { display: flex; align-items: center; position: fixed; top: 1rem; left: 1rem; z-index: 200; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 0.5rem 0.65rem; cursor: pointer; color: var(--text); font-size: 1.1rem; }
+		}
+	</style>
+</head>
+<body>
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+<nav class="sidebar" id="sidebar">
+	<div>
+		<div class="sidebar-logo">SimNum</div>
+		<div class="sidebar-tagline">Métodos Numéricos · Crisis Simulada</div>
+	</div>
+	<span class="nav-section-label">Inicio</span>
+	<a href="index.html" class="nav-link">⬡ Presentación</a>
+	<span class="nav-section-label">Escenarios</span>
+	<a href="escenario-a.html" class="nav-link">A. Sistemas Lineales</a>
+	<a href="escenario-b.html" class="nav-link">B. EDO (Reservas)</a>
+	<a href="escenario-c.html" class="nav-link">C. Interpolación</a>
+	<a href="escenario-d.html" class="nav-link">D. Integración</a>
+	<a href="escenario-e.html" class="nav-link">E. Raíces</a>
+	<a href="escenario-f.html" class="nav-link active">F. Mal Condicionados</a>
+	<a href="escenario-g.html" class="nav-link">G. Difusión Social</a>
+	<span class="nav-section-label">Cierre</span>
+	<a href="index.html#conclusiones" class="nav-link">◎ Conclusiones</a>
+	<a href="index.html#referencias" class="nav-link">📚 Referencias</a>
+	<div class="sidebar-footer">Desafío Final — Métodos Numéricos<br />Simulación de Crisis · 2025</div>
+</nav>
+
+<div class="page-wrap">
+<main class="main">
+	<section id="hero">
+		<div class="hero-label">Escenario F · Condicionamiento numérico</div>
+		<h1 class="hero-title">Rumores, demanda artificial y <em>redes vulnerables</em></h1>
+		<p class="hero-desc">Cuando la información cambia poco pero la demanda se altera mucho, el sistema puede estar mal condicionado. Esta simulación compara la solución original de un sistema lineal con una versión perturbada para medir sensibilidad, amplificación del error y condición numérica.</p>
+		<div class="hero-stats">
+			<div class="stat"><span class="stat-value">κ(A)</span><span class="stat-label">Condición</span></div>
+			<div class="stat"><span class="stat-value">Δb</span><span class="stat-label">Perturbación</span></div>
+			<div class="stat"><span class="stat-value">3×3</span><span class="stat-label">Modelo</span></div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Modelo y lectura</h2></div>
+		<div class="context-box">El escenario representa una red de abastecimiento donde un rumor modifica la demanda percibida. Si una perturbación pequeña genera un cambio grande en la solución, la red es sensible y el abastecimiento se vuelve vulnerable.</div>
+		<div class="card-grid">
+			<div class="card"><strong>Algoritmo utilizado</strong><p class="muted" style="margin-top:0.55rem">Se resuelve el sistema con eliminación gaussiana con pivoteo parcial. Luego se calcula la inversa para estimar el número de condición en norma infinito y se compara la solución perturbada.</p></div>
+			<div class="card"><strong>Interpretación esperada</strong><p class="muted" style="margin-top:0.55rem">Si el número de condición es grande, una alteración mínima en la demanda o en la ruta puede producir una redistribución desproporcionada de los recursos.</p></div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Ingreso de datos</h2></div>
+		<div class="card">
+			<div class="form-grid">
+				<div class="field"><label for="presetF">Escenario</label><select id="presetF"></select></div>
+				<div class="field"><label for="perturbF">Perturbación (%)</label><input id="perturbF" type="number" step="0.1" value="5" /></div>
+				<div class="field"><label for="targetF">Aplicar a</label><select id="targetF"><option value="b">Demanda / vector b</option><option value="a12">Ruta a12</option><option value="a23">Ruta a23</option><option value="a31">Ruta a31</option></select></div>
+			</div>
+			<div style="margin-top:1rem; overflow-x:auto;">
+				<table>
+					<thead><tr><th></th><th>x1</th><th>x2</th><th>x3</th><th>RHS</th></tr></thead>
+					<tbody>
+						<tr><th>A1</th><td><input id="a11" type="number" step="0.01" /></td><td><input id="a12" type="number" step="0.01" /></td><td><input id="a13" type="number" step="0.01" /></td><td><input id="b1" type="number" step="0.01" /></td></tr>
+						<tr><th>A2</th><td><input id="a21" type="number" step="0.01" /></td><td><input id="a22" type="number" step="0.01" /></td><td><input id="a23" type="number" step="0.01" /></td><td><input id="b2" type="number" step="0.01" /></td></tr>
+						<tr><th>A3</th><td><input id="a31" type="number" step="0.01" /></td><td><input id="a32" type="number" step="0.01" /></td><td><input id="a33" type="number" step="0.01" /></td><td><input id="b3" type="number" step="0.01" /></td></tr>
+					</tbody>
+				</table>
+			</div>
+			<div class="btn-row">
+				<button class="btn btn-primary" id="solveF">Resolver sistema</button>
+				<button class="btn btn-secondary" id="resetF">Restaurar ejemplo</button>
+			</div>
+			<div class="result-banner" id="summaryF"></div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Resultados comparados</h2></div>
+		<div class="card-grid">
+			<div class="card"><div class="table-wrap"><table><thead><tr><th>Variable</th><th>Original</th><th>Perturbada</th><th>Δ absoluto</th><th>% cambio</th></tr></thead><tbody id="solutionTableF"></tbody></table></div></div>
+			<div class="card"><div class="table-wrap"><table><thead><tr><th>Métrica</th><th>Valor</th></tr></thead><tbody id="metricsTableF"></tbody></table></div></div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Visualización de sensibilidad</h2></div>
+		<div class="card chart-card"><canvas id="chartF"></canvas></div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Interpretación del resultado</h2></div>
+		<div class="card-grid">
+			<div class="card" id="explanationF"><strong>Lectura automática</strong><p class="muted" style="margin-top:0.55rem">Ejecute el cálculo para obtener el diagnóstico de sensibilidad.</p></div>
+			<div class="card"><strong>Criterio de estabilidad</strong><p class="muted" style="margin-top:0.55rem">Un sistema bien condicionado tolera cambios pequeños; uno mal condicionado amplifica el ruido y vuelve incierta la distribución de abastecimiento.</p></div>
+		</div>
+	</section>
+
+	<footer class="footer">Escenario F · Sistemas mal condicionados · SimNum</footer>
+</main>
+</div>
+
+<script>
+	const presetsF = {
+		estable: { label: 'Red relativamente estable', A: [[10,-1,2],[1,8,-1],[2,-3,9]], b: [12,10,14], info: 'La diagonal dominante reduce la sensibilidad ante pequeñas perturbaciones.' },
+		vulnerable: { label: 'Red vulnerable al rumor', A: [[4,3,1],[3,2.9,1],[1,1,1.05]], b: [8,8.2,3.1], info: 'Filas casi dependientes; una pequeña perturbación puede generar un salto grande en la solución.' }
+	};
+
+	const stateF = { chart: null, presetKey: 'vulnerable' };
+	const elsF = {
+		preset: document.getElementById('presetF'), perturb: document.getElementById('perturbF'), target: document.getElementById('targetF'),
+		a11: document.getElementById('a11'), a12: document.getElementById('a12'), a13: document.getElementById('a13'), a21: document.getElementById('a21'), a22: document.getElementById('a22'), a23: document.getElementById('a23'), a31: document.getElementById('a31'), a32: document.getElementById('a32'), a33: document.getElementById('a33'),
+		b1: document.getElementById('b1'), b2: document.getElementById('b2'), b3: document.getElementById('b3'), solve: document.getElementById('solveF'), reset: document.getElementById('resetF'),
+		summary: document.getElementById('summaryF'), solutionTable: document.getElementById('solutionTableF'), metricsTable: document.getElementById('metricsTableF'), explanation: document.getElementById('explanationF'), chart: document.getElementById('chartF')
+	};
+
+	function formatNumber(value) {
+		if (!Number.isFinite(value)) return '—';
+		const abs = Math.abs(value);
+		if (abs !== 0 && (abs < 1e-4 || abs > 1e6)) return value.toExponential(4);
+		return Number(value).toFixed(6).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
+	}
+
+	function loadPreset(key) {
+		const preset = presetsF[key];
+		if (!preset) return;
+		stateF.presetKey = key;
+		const flat = [...preset.A[0], ...preset.A[1], ...preset.A[2], ...preset.b];
+		[elsF.a11.value, elsF.a12.value, elsF.a13.value, elsF.b1.value, elsF.a21.value, elsF.a22.value, elsF.a23.value, elsF.b2.value, elsF.a31.value, elsF.a32.value, elsF.a33.value, elsF.b3.value] = flat;
+		elsF.explanation.innerHTML = `<strong>${preset.label}</strong><p class="muted" style="margin-top:0.55rem">${preset.info}</p>`;
+	}
+
+	function matrixFromInputs() {
+		return [
+			[Number(elsF.a11.value), Number(elsF.a12.value), Number(elsF.a13.value)],
+			[Number(elsF.a21.value), Number(elsF.a22.value), Number(elsF.a23.value)],
+			[Number(elsF.a31.value), Number(elsF.a32.value), Number(elsF.a33.value)]
+		];
+	}
+
+	function vectorFromInputs() { return [Number(elsF.b1.value), Number(elsF.b2.value), Number(elsF.b3.value)]; }
+	function cloneMatrix(A) { return A.map(row => row.slice()); }
+	function vectorDiff(a, b) { return a.map((value, index) => value - b[index]); }
+	function vectorNormInf(v) { return Math.max(...v.map(value => Math.abs(value))); }
+	function matrixNormInf(A) { return Math.max(...A.map(row => row.reduce((sum, value) => sum + Math.abs(value), 0))); }
+
+	function solveLinearSystem(A, b) {
+		const n = A.length;
+		const M = A.map((row, i) => [...row, b[i]]);
+		for (let col = 0; col < n; col++) {
+			let pivotRow = col;
+			for (let row = col + 1; row < n; row++) if (Math.abs(M[row][col]) > Math.abs(M[pivotRow][col])) pivotRow = row;
+			if (Math.abs(M[pivotRow][col]) < 1e-12) return null;
+			if (pivotRow !== col) [M[pivotRow], M[col]] = [M[col], M[pivotRow]];
+			const pivot = M[col][col];
+			for (let row = col + 1; row < n; row++) {
+				const factor = M[row][col] / pivot;
+				for (let k = col; k <= n; k++) M[row][k] -= factor * M[col][k];
+			}
+		}
+		const x = new Array(n).fill(0);
+		for (let row = n - 1; row >= 0; row--) {
+			let sum = M[row][n];
+			for (let col = row + 1; col < n; col++) sum -= M[row][col] * x[col];
+			x[row] = sum / M[row][row];
+		}
+		return x;
+	}
+
+	function inverse3x3(A) {
+		const [[a,b,c],[d,e,f],[g,h,i]] = A;
+		const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+		if (Math.abs(det) < 1e-12) return null;
+		return [
+			[(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det],
+			[(f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det],
+			[(d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det]
+		];
+	}
+
+	function perturbSystem(A, b) {
+		const percent = Number(elsF.perturb.value) / 100;
+		const target = elsF.target.value;
+		const Ap = cloneMatrix(A);
+		const bp = b.slice();
+		if (target === 'b') for (let i = 0; i < bp.length; i++) bp[i] *= 1 + percent;
+		if (target === 'a12') Ap[0][1] *= 1 + percent;
+		if (target === 'a23') Ap[1][2] *= 1 + percent;
+		if (target === 'a31') Ap[2][0] *= 1 + percent;
+		return { Ap, bp, percent, target };
+	}
+
+	function labelTarget(target) {
+		if (target === 'b') return 'vector b';
+		if (target === 'a12') return 'ruta a12';
+		if (target === 'a23') return 'ruta a23';
+		return 'ruta a31';
+	}
+
+	function renderSummary(kappa, determinant, amplification, percent, target, original, perturbed) {
+		elsF.summary.innerHTML = `<div class="result-box"><span class="result-label">Número de condición</span><span class="result-value">${kappa === null ? 'N/D' : formatNumber(kappa)}</span></div><div class="result-box"><span class="result-label">Determinante</span><span class="result-value">${formatNumber(determinant)}</span></div><div class="result-box"><span class="result-label">Amplificación</span><span class="result-value">${amplification === null ? '—' : formatNumber(amplification)}x</span></div><div class="result-box"><span class="result-label">Perturbación</span><span class="result-value">${formatNumber(percent * 100)}% en ${labelTarget(target)}</span></div>`;
+		const diagnosis = kappa !== null && kappa > 100 ? 'sensibilidad alta' : kappa !== null && kappa > 20 ? 'sensibilidad moderada' : 'sensibilidad baja';
+		elsF.explanation.innerHTML = `<strong>${presetsF[stateF.presetKey].label}</strong><p class="muted" style="margin-top:0.55rem">La solución pasó de [${original.map(formatNumber).join(', ')}] a [${perturbed.map(formatNumber).join(', ')}]. El sistema presenta ${diagnosis}; una variación pequeña en ${labelTarget(target)} puede amplificar la distribución final.</p>`;
+	}
+
+	function renderTables(original, perturbed, b, bp, A, inverse) {
+		elsF.solutionTable.innerHTML = original.map((value, index) => {
+			const delta = Math.abs(perturbed[index] - value);
+			const pct = Math.abs(value) < 1e-12 ? null : (delta / Math.abs(value)) * 100;
+			return `<tr><td>x${index + 1}</td><td>${formatNumber(value)}</td><td>${formatNumber(perturbed[index])}</td><td>${formatNumber(delta)}</td><td>${pct === null ? '—' : `${formatNumber(pct)}%`}</td></tr>`;
+		}).join('');
+		elsF.metricsTable.innerHTML = [
+			['||A||∞', formatNumber(matrixNormInf(A))],
+			['||A⁻¹||∞', inverse ? formatNumber(matrixNormInf(inverse)) : 'N/D'],
+			['κ(A)', inverse ? formatNumber(matrixNormInf(A) * matrixNormInf(inverse)) : 'N/D'],
+			['||b||∞', formatNumber(vectorNormInf(b))],
+			['||Δb||∞', formatNumber(vectorNormInf(vectorDiff(bp, b)))],
+			['||Δx||∞ / ||x||∞', formatNumber((vectorNormInf(vectorDiff(perturbed, original)) / Math.max(vectorNormInf(original), 1e-12)) * 100) + '%']
+		].map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join('');
+	}
+
+	function renderChart(original, perturbed) {
+		if (stateF.chart) stateF.chart.destroy();
+		stateF.chart = new Chart(elsF.chart, { type: 'bar', data: { labels: ['x1', 'x2', 'x3'], datasets: [{ label: 'Solución original', data: original, backgroundColor: 'rgba(255,224,51,.75)', borderColor: '#ffe033', borderWidth: 1 }, { label: 'Solución perturbada', data: perturbed, backgroundColor: 'rgba(255,106,43,.75)', borderColor: '#ff6a2b', borderWidth: 1 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: '#edf0f8' }, grid: { color: 'rgba(255,255,255,.05)' } }, y: { ticks: { color: '#5a6480' }, grid: { color: 'rgba(255,255,255,.05)' } } }, plugins: { legend: { labels: { color: '#edf0f8' } } } } });
+	}
+
+	function solveF() {
+		const A = matrixFromInputs();
+		const b = vectorFromInputs();
+		const original = solveLinearSystem(A, b);
+		const inverse = inverse3x3(A);
+		const determinant = A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
+		if (!original) {
+			elsF.summary.innerHTML = '<div class="result-box"><span class="result-label">Estado</span><span class="result-value">Sin solución única</span></div>';
+			elsF.solutionTable.innerHTML = '<tr><td colspan="5" class="muted">No se pudo resolver el sistema.</td></tr>';
+			elsF.metricsTable.innerHTML = '<tr><td colspan="2" class="muted">La matriz es singular o casi singular.</td></tr>';
+			elsF.explanation.innerHTML = '<strong>Sistema singular</strong><p class="muted" style="margin-top:0.55rem">La matriz no tiene solución única. Ajuste los coeficientes para recuperar una red resoluble.</p>';
+			return;
+		}
+		const perturbedSystem = perturbSystem(A, b);
+		const perturbed = solveLinearSystem(perturbedSystem.Ap, perturbedSystem.bp) || original;
+		const kappa = inverse ? matrixNormInf(A) * matrixNormInf(inverse) : null;
+		const amplification = (vectorNormInf(vectorDiff(perturbed, original)) / Math.max(vectorNormInf(original), 1e-12)) / Math.max(perturbedSystem.percent, 1e-12);
+		renderSummary(kappa, determinant, amplification, perturbedSystem.percent, perturbedSystem.target, original, perturbed);
+		renderTables(original, perturbed, b, perturbedSystem.bp, A, inverse);
+		renderChart(original, perturbed);
+	}
+
+	function loadPreset(key) {
+		const preset = presetsF[key];
+		if (!preset) return;
+		stateF.presetKey = key;
+		const flat = [...preset.A[0], preset.b[0], ...preset.A[1], preset.b[1], ...preset.A[2], preset.b[2]];
+		[elsF.a11.value, elsF.a12.value, elsF.a13.value, elsF.b1.value, elsF.a21.value, elsF.a22.value, elsF.a23.value, elsF.b2.value, elsF.a31.value, elsF.a32.value, elsF.a33.value, elsF.b3.value] = flat;
+		elsF.explanation.innerHTML = `<strong>${preset.label}</strong><p class="muted" style="margin-top:0.55rem">${preset.info}</p>`;
+	}
+
+	function restoreF() { loadPreset('vulnerable'); elsF.perturb.value = 5; elsF.target.value = 'b'; solveF(); }
+
+	Object.keys(presetsF).forEach(key => { const option = document.createElement('option'); option.value = key; option.textContent = presetsF[key].label; elsF.preset.appendChild(option); });
+	elsF.preset.addEventListener('change', () => loadPreset(elsF.preset.value));
+	elsF.solve.addEventListener('click', solveF);
+	elsF.reset.addEventListener('click', restoreF);
+
+	const hamburger = document.getElementById('hamburger');
+	const sidebar = document.getElementById('sidebar');
+	hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
+	document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => { if (window.innerWidth <= 900) sidebar.classList.remove('open'); }));
+
+	loadPreset('vulnerable');
+	solveF();
+</script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Escenario E — Umbrales críticos de abastecimiento</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+	<style>
+		*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+		:root {
+			--bg: #07080d;
+			--surface: #0e1018;
+			--card: #13161f;
+			--border: #1e2436;
+			--border2: #2a334d;
+			--neon-yellow: #ffe033;
+			--neon-green: #00f5a0;
+			--neon-pink: #ff3dac;
+			--neon-blue: #3db8ff;
+			--neon-purple: #b060ff;
+			--text: #edf0f8;
+			--muted: #5a6480;
+			--font-head: 'Syne', sans-serif;
+			--font-mono: 'Space Mono', monospace;
+			--radius: 10px;
+			--gap: 1.25rem;
+		}
+		html { scroll-behavior: smooth; }
+		body { background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: 14px; line-height: 1.7; overflow-x: hidden; }
+		body::before, body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+		body::before { background: radial-gradient(ellipse 600px 400px at 10% 20%, rgba(255,224,51,.06) 0%, transparent 70%), radial-gradient(ellipse 500px 350px at 90% 70%, rgba(176,96,255,.07) 0%, transparent 70%), radial-gradient(ellipse 400px 300px at 50% 100%, rgba(0,245,160,.05) 0%, transparent 70%), radial-gradient(ellipse 300px 200px at 80% 10%, rgba(61,184,255,.05) 0%, transparent 70%); }
+		body::after { background-image: linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px); background-size: 36px 36px; }
+		.page-wrap { position: relative; z-index: 1; }
+		.sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 2rem 1.25rem; z-index: 100; overflow-y: auto; }
+		.sidebar-logo { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; letter-spacing: -0.03em; margin-bottom: 0.25rem; }
+		.sidebar-tagline { font-size: 0.7rem; color: var(--muted); margin-bottom: 2rem; text-transform: uppercase; letter-spacing: 0.08em; }
+		.nav-section-label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 1.25rem 0 0.5rem; }
+		.nav-link { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: var(--radius); color: var(--muted); text-decoration: none; font-size: 0.78rem; transition: all .2s; border: 1px solid transparent; }
+		.nav-link:hover, .nav-link.active { background: var(--card); border-color: var(--border2); color: var(--text); }
+		.nav-link.active { border-color: var(--neon-pink); color: var(--neon-pink); text-shadow: 0 0 12px rgba(255,61,172,.35); }
+		.sidebar-footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.65rem; color: var(--muted); }
+		.main { margin-left: 240px; min-height: 100vh; padding: 2.5rem 2.5rem 4rem; }
+		.hamburger { display: none; }
+		.section { margin-bottom: 3.25rem; scroll-margin-top: 2rem; }
+		#hero { padding: 3rem 0 3.5rem; border-bottom: 1px solid var(--border); margin-bottom: 3rem; }
+		.hero-label { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--neon-pink); border: 1px solid rgba(255,61,172,.25); background: rgba(255,61,172,.08); padding: 0.25rem 0.75rem; border-radius: 20px; margin-bottom: 1.25rem; }
+		.hero-title { font-family: var(--font-head); font-size: clamp(2.2rem, 4vw, 3.4rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.04em; margin-bottom: 1rem; max-width: 760px; }
+		.hero-title em { font-style: normal; background: linear-gradient(90deg, var(--neon-pink), var(--neon-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+		.hero-desc { color: var(--muted); max-width: 760px; font-size: 0.9rem; line-height: 1.8; margin-bottom: 1.75rem; }
+		.hero-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+		.stat { min-width: 120px; padding: 0.85rem 1rem; border: 1px solid var(--border2); border-radius: var(--radius); background: rgba(19,22,31,.75); }
+		.stat-value { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; color: var(--neon-yellow); display: block; }
+		.stat-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+		.section-header { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border2); }
+		.section-title { font-family: var(--font-head); font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+		.card { background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius); padding: 1.25rem; position: relative; overflow: hidden; }
+		.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--gap); }
+		.context-box { background: rgba(255,61,172,.06); border: 1px solid rgba(255,61,172,.18); border-radius: var(--radius); padding: 1rem 1.15rem; margin-bottom: 1rem; color: #d9b7d9; }
+		.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; }
+		.field { display: flex; flex-direction: column; gap: 0.35rem; }
+		.field label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+		.field input, .field select, .field textarea { width: 100%; background: #0b0d14; border: 1px solid var(--border2); color: var(--text); border-radius: 8px; padding: 0.7rem 0.8rem; font: inherit; outline: none; }
+		.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--neon-pink); box-shadow: 0 0 0 3px rgba(255,61,172,.15); }
+		.btn-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+		.btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.62rem 1.1rem; border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; cursor: pointer; border: none; transition: all .18s; text-transform: uppercase; letter-spacing: 0.06em; text-decoration: none; }
+		.btn-primary { background: var(--neon-pink); color: #11030b; box-shadow: 0 0 16px rgba(255,61,172,.28); }
+		.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 24px rgba(255,61,172,.45); }
+		.btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+		.btn-secondary:hover { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+		.result-banner { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+		.result-box { border: 1px solid var(--border2); background: rgba(7,8,13,.55); border-radius: 10px; padding: 0.9rem; }
+		.result-label { display: block; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 0.35rem; }
+		.result-value { font-family: var(--font-head); font-size: 1rem; font-weight: 700; }
+		.table-wrap { overflow-x: auto; }
+		table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+		th, td { border-bottom: 1px solid var(--border); padding: 0.55rem 0.6rem; text-align: left; white-space: nowrap; }
+		th { color: var(--neon-yellow); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; }
+		td { color: var(--text); }
+		.muted { color: var(--muted); }
+		.chart-card { min-height: 360px; }
+		.footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); text-align: center; font-size: 0.7rem; color: var(--muted); }
+		@media (max-width: 900px) {
+			.sidebar { transform: translateX(-100%); transition: transform .25s; }
+			.sidebar.open { transform: translateX(0); }
+			.main { margin-left: 0; padding: 1.25rem; padding-top: 4rem; }
+			.hamburger { display: flex; align-items: center; position: fixed; top: 1rem; left: 1rem; z-index: 200; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 0.5rem 0.65rem; cursor: pointer; color: var(--text); font-size: 1.1rem; }
+		}
+	</style>
+</head>
+<body>
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+<nav class="sidebar" id="sidebar">
+	<div>
+		<div class="sidebar-logo">SimNum</div>
+		<div class="sidebar-tagline">Métodos Numéricos · Crisis Simulada</div>
+	</div>
+	<span class="nav-section-label">Inicio</span>
+	<a href="index.html" class="nav-link">⬡ Presentación</a>
+	<span class="nav-section-label">Escenarios</span>
+	<a href="escenario-a.html" class="nav-link">A. Sistemas Lineales</a>
+	<a href="escenario-b.html" class="nav-link">B. EDO (Reservas)</a>
+	<a href="escenario-c.html" class="nav-link">C. Interpolación</a>
+	<a href="escenario-d.html" class="nav-link">D. Integración</a>
+	<a href="escenario-e.html" class="nav-link active">E. Raíces</a>
+	<a href="escenario-f.html" class="nav-link">F. Mal Condicionados</a>
+	<a href="escenario-g.html" class="nav-link">G. Difusión Social</a>
+	<span class="nav-section-label">Cierre</span>
+	<a href="index.html#conclusiones" class="nav-link">◎ Conclusiones</a>
+	<a href="index.html#referencias" class="nav-link">📚 Referencias</a>
+	<div class="sidebar-footer">Desafío Final — Métodos Numéricos<br />Simulación de Crisis · 2025</div>
+</nav>
+
+<div class="page-wrap">
+<main class="main">
+	<section id="hero">
+		<div class="hero-label">Escenario E · Métodos de raíces</div>
+		<h1 class="hero-title">Umbrales críticos de <em>abastecimiento, ingreso y estabilidad social</em></h1>
+		<p class="hero-desc">Esta página busca hallar puntos críticos en funciones no lineales que representan el momento en que el costo acumulado supera el ingreso familiar, la reposición iguala el consumo o un sistema social cambia de estabilidad a masificación. Se comparan Bisección, Newton-Raphson y Secante sobre el mismo modelo.</p>
+		<div class="hero-stats">
+			<div class="stat"><span class="stat-value">3</span><span class="stat-label">Métodos</span></div>
+			<div class="stat"><span class="stat-value">1</span><span class="stat-label">Raíz principal</span></div>
+			<div class="stat"><span class="stat-value">Tabla</span><span class="stat-label">Iteraciones</span></div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Problema y modelo</h2></div>
+		<div class="context-box">La idea es detectar el punto donde una magnitud deja de ser sostenible. La misma estructura matemática sirve para interpretar el cruce entre ingreso y gasto, la transición entre consumo y reposición o el cambio de régimen en un proceso social.</div>
+		<div class="card-grid">
+			<div class="card">
+				<strong>Algoritmo utilizado</strong>
+				<p class="muted" style="margin-top:0.55rem">Se modela una función f(x) y se localiza su raíz con iteración numérica. Bisección reduce el intervalo, Newton usa la pendiente y Secante aproxima la derivada con dos puntos previos.</p>
+			</div>
+			<div class="card">
+				<strong>Interpretación esperada</strong>
+				<p class="muted" style="margin-top:0.55rem">Si la raíz aparece cerca de valores bajos, el umbral crítico llega antes; si se desplaza hacia la derecha, la red resiste más tiempo antes del colapso o del cambio de comportamiento.</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Cálculo de la raíz</h2></div>
+		<div class="card">
+			<div class="form-grid">
+				<div class="field"><label for="presetE">Escenario</label><select id="presetE"></select></div>
+				<div class="field"><label for="methodE">Método</label><select id="methodE"><option value="biseccion">Bisección</option><option value="newton">Newton-Raphson</option><option value="secante">Secante</option></select></div>
+				<div class="field"><label for="coefA">a</label><input id="coefA" type="number" step="0.001" value="0.01" /></div>
+				<div class="field"><label for="coefB">b</label><input id="coefB" type="number" step="0.001" value="-0.48" /></div>
+				<div class="field"><label for="coefC">c</label><input id="coefC" type="number" step="0.001" value="6.95" /></div>
+				<div class="field"><label for="coefD">d</label><input id="coefD" type="number" step="0.001" value="-30" /></div>
+				<div class="field"><label for="leftE">Intervalo / x0</label><input id="leftE" type="number" step="0.1" value="14" /></div>
+				<div class="field"><label for="rightE">Intervalo / x1</label><input id="rightE" type="number" step="0.1" value="16" /></div>
+				<div class="field"><label for="extraE">x2 para secante</label><input id="extraE" type="number" step="0.1" value="15.5" /></div>
+			</div>
+			<div class="btn-row">
+				<button class="btn btn-primary" id="solveE">Resolver raíz</button>
+				<button class="btn btn-secondary" id="resetE">Restaurar ejemplo</button>
+			</div>
+			<div class="result-banner" id="summaryE"></div>
+			<div class="table-wrap" style="margin-top:1rem;">
+				<table>
+					<thead><tr><th>Iter.</th><th>x</th><th>f(x)</th><th>Error</th><th>Detalle</th></tr></thead>
+					<tbody id="iterationsE"></tbody>
+				</table>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Gráfico y convergencia</h2></div>
+		<div class="card chart-card"><canvas id="chartE"></canvas></div>
+	</section>
+
+	<section class="section">
+		<div class="section-header"><h2 class="section-title">Interpretación del resultado</h2></div>
+		<div class="card-grid">
+			<div class="card" id="explanationE"><strong>Lectura automática</strong><p class="muted" style="margin-top:0.55rem">Ejecute el cálculo para interpretar el umbral detectado.</p></div>
+			<div class="card"><strong>Orden de convergencia</strong><p class="muted" style="margin-top:0.55rem">Newton suele converger de forma cuadrática cerca de la raíz; Secante presenta convergencia superlineal; Bisección es más robusta, pero más lenta.</p></div>
+		</div>
+	</section>
+
+	<footer class="footer">Escenario E · Raíces de ecuaciones · SimNum</footer>
+</main>
+</div>
+
+<script>
+	const presetsE = {
+		abastecimiento: { label: 'Costo acumulado vs ingreso', coeffs: [0.01, -0.48, 6.95, -30], values: [14, 16, 15.5], method: 'biseccion', info: 'Detecta el instante en que el gasto acumulado sobrepasa el ingreso familiar.' },
+		reposicion: { label: 'Tasa de reposición crítica', coeffs: [0.015, -0.42, 4.9, -18], values: [8, 12, 10.5], method: 'newton', info: 'Representa el punto donde la llegada de carburante compensa exactamente el consumo.' },
+		opinion: { label: 'Umbral de estabilidad social', coeffs: [0.02, -0.3, 1.8, -2.8], values: [1, 4, 2.5], method: 'secante', info: 'Marca el cambio entre estabilidad y masificación de descontento.' }
+	};
+
+	const stateE = { chart: null, presetKey: 'abastecimiento', solution: null };
+	const elsE = {
+		preset: document.getElementById('presetE'), method: document.getElementById('methodE'),
+		a: document.getElementById('coefA'), b: document.getElementById('coefB'), c: document.getElementById('coefC'), d: document.getElementById('coefD'),
+		left: document.getElementById('leftE'), right: document.getElementById('rightE'), extra: document.getElementById('extraE'),
+		solve: document.getElementById('solveE'), reset: document.getElementById('resetE'), summary: document.getElementById('summaryE'),
+		iterations: document.getElementById('iterationsE'), explanation: document.getElementById('explanationE'), chart: document.getElementById('chartE')
+	};
+
+	function formatNumber(value) {
+		if (!Number.isFinite(value)) return '—';
+		const abs = Math.abs(value);
+		if (abs !== 0 && (abs < 1e-4 || abs > 1e6)) return value.toExponential(4);
+		return Number(value).toFixed(6).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
+	}
+
+	function f(x, coeffs) { return ((coeffs[0] * x + coeffs[1]) * x + coeffs[2]) * x + coeffs[3]; }
+	function df(x, coeffs) { return (3 * coeffs[0] * x + 2 * coeffs[1]) * x + coeffs[2]; }
+
+	function bisection(coeffs, left, right, tol = 1e-7, maxIter = 50) {
+		let a = left; let b = right; let fa = f(a, coeffs); let fb = f(b, coeffs);
+		const rows = [];
+		if (fa * fb > 0) return { rows, root: null, message: 'El intervalo no encierra un cambio de signo.' };
+		let previous = null;
+		for (let i = 1; i <= maxIter; i++) {
+			const mid = (a + b) / 2;
+			const fm = f(mid, coeffs);
+			const error = previous === null ? null : Math.abs(mid - previous);
+			rows.push({ iter: i, x: mid, fx: fm, error, detail: `[${formatNumber(a)}, ${formatNumber(b)}]` });
+			if (Math.abs(fm) < tol || (error !== null && error < tol)) return { rows, root: mid, message: 'Convergencia alcanzada por bisección.' };
+			if (fa * fm < 0) { b = mid; fb = fm; } else { a = mid; fa = fm; }
+			previous = mid;
+		}
+		return { rows, root: rows.at(-1)?.x ?? null, message: 'Se alcanzó el máximo de iteraciones.' };
+	}
+
+	function newton(coeffs, x0, tol = 1e-7, maxIter = 25) {
+		const rows = [];
+		let current = x0;
+		for (let i = 1; i <= maxIter; i++) {
+			const fx = f(current, coeffs);
+			const dfx = df(current, coeffs);
+			if (Math.abs(dfx) < 1e-12) return { rows, root: current, message: 'La derivada se anuló; Newton no pudo continuar.' };
+			const next = current - fx / dfx;
+			const error = Math.abs(next - current);
+			rows.push({ iter: i, x: current, fx, error, detail: `f'(x)=${formatNumber(dfx)}` });
+			if (Math.abs(fx) < tol || error < tol) return { rows, root: next, message: 'Convergencia alcanzada por Newton-Raphson.' };
+			current = next;
+		}
+		return { rows, root: current, message: 'Se alcanzó el máximo de iteraciones.' };
+	}
+
+	function secant(coeffs, x0, x1, tol = 1e-7, maxIter = 30) {
+		const rows = [];
+		let prev = x0; let current = x1;
+		for (let i = 1; i <= maxIter; i++) {
+			const fPrev = f(prev, coeffs);
+			const fCurrent = f(current, coeffs);
+			const denominator = fCurrent - fPrev;
+			if (Math.abs(denominator) < 1e-12) return { rows, root: current, message: 'La secante quedó paralela; no se pudo continuar.' };
+			const next = current - fCurrent * (current - prev) / denominator;
+			const error = Math.abs(next - current);
+			rows.push({ iter: i, x: current, fx: fCurrent, error, detail: `x[n-1]=${formatNumber(prev)}` });
+			if (Math.abs(fCurrent) < tol || error < tol) return { rows, root: next, message: 'Convergencia alcanzada por secante.' };
+			prev = current; current = next;
+		}
+		return { rows, root: current, message: 'Se alcanzó el máximo de iteraciones.' };
+	}
+
+	function estimateOrder(rows) {
+		const filtered = rows.filter(row => Number.isFinite(row.error) && row.error > 0);
+		if (filtered.length < 3) return null;
+		const e1 = filtered.at(-1).error; const e2 = filtered.at(-2).error; const e3 = filtered.at(-3).error;
+		if (e1 <= 0 || e2 <= 0 || e3 <= 0 || e2 === e3) return null;
+		return Math.log(e1 / e2) / Math.log(e2 / e3);
+	}
+
+	function loadPreset(key) {
+		const preset = presetsE[key];
+		if (!preset) return;
+		stateE.presetKey = key;
+		const [a, b, c, d] = preset.coeffs;
+		[elsE.a.value, elsE.b.value, elsE.c.value, elsE.d.value] = [a, b, c, d];
+		[elsE.left.value, elsE.right.value, elsE.extra.value] = preset.values;
+		elsE.method.value = preset.method;
+		elsE.explanation.innerHTML = `<strong>${preset.label}</strong><p class="muted" style="margin-top:0.55rem">${preset.info}</p>`;
+	}
+
+	function buildSummary(root, message, method, order) {
+		elsE.summary.innerHTML = `<div class="result-box"><span class="result-label">Método</span><span class="result-value">${method}</span></div><div class="result-box"><span class="result-label">Raíz aproximada</span><span class="result-value">${root === null ? 'No encontrada' : formatNumber(root)}</span></div><div class="result-box"><span class="result-label">Convergencia</span><span class="result-value">${order === null ? 'N/D' : formatNumber(order)}</span></div><div class="result-box"><span class="result-label">Estado</span><span class="result-value">${message}</span></div>`;
+	}
+
+	function renderIterations(rows) {
+		if (!rows.length) { elsE.iterations.innerHTML = '<tr><td colspan="5" class="muted">No hay iteraciones para mostrar.</td></tr>'; return; }
+		elsE.iterations.innerHTML = rows.map(row => `<tr><td>${row.iter}</td><td>${formatNumber(row.x)}</td><td>${formatNumber(row.fx)}</td><td>${row.error === null ? '—' : formatNumber(row.error)}</td><td>${row.detail}</td></tr>`).join('');
+	}
+
+	function makeChart(root, coeffs, domain) {
+		const canvas = elsE.chart;
+		if (stateE.chart) stateE.chart.destroy();
+		const [minX, maxX] = domain;
+		const span = Math.max(4, maxX - minX);
+		const start = minX - span * 0.2;
+		const end = maxX + span * 0.2;
+		const step = (end - start) / 140;
+		const functionPoints = [];
+		for (let x = start; x <= end; x += step) functionPoints.push({ x, y: f(x, coeffs) });
+		const datasets = [{ label: 'f(x)', data: functionPoints, borderColor: '#ffe033', backgroundColor: 'rgba(255,224,51,.1)', pointRadius: 0, tension: 0.2 }];
+		if (Number.isFinite(root)) datasets.push({ label: 'Raíz aproximada', data: [{ x: root, y: 0 }], borderColor: '#ff3dac', backgroundColor: '#ff3dac', pointRadius: 5, pointHoverRadius: 7, showLine: false });
+		stateE.chart = new Chart(canvas, { type: 'line', data: { datasets }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false }, scales: { x: { type: 'linear', grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#5a6480' } }, y: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#5a6480' } } }, plugins: { legend: { labels: { color: '#edf0f8' } } } } });
+	}
+
+	function solveE() {
+		const coeffs = [elsE.a, elsE.b, elsE.c, elsE.d].map(el => Number(el.value));
+		const method = elsE.method.value;
+		const left = Number(elsE.left.value);
+		const right = Number(elsE.right.value);
+		const extra = Number(elsE.extra.value);
+		let result;
+		if (method === 'biseccion') result = bisection(coeffs, left, right);
+		if (method === 'newton') result = newton(coeffs, left);
+		if (method === 'secante') result = secant(coeffs, left, right);
+		stateE.solution = result;
+		renderIterations(result.rows);
+		const order = estimateOrder(result.rows);
+		buildSummary(result.root, result.message, method === 'biseccion' ? 'Bisección' : method === 'newton' ? 'Newton-Raphson' : 'Secante', order);
+		const rootText = result.root === null ? 'sin raíz confiable' : `raíz aproximada en x = ${formatNumber(result.root)}`;
+		elsE.explanation.innerHTML = `<strong>${presetsE[stateE.presetKey].label}</strong><p class="muted" style="margin-top:0.55rem">La simulación indica ${rootText}. ${result.message} Si la raíz se adelanta, el umbral crítico aparece antes; si se retrasa, el sistema resiste más tiempo.</p>`;
+		makeChart(result.root, coeffs, [Math.min(left, right, extra), Math.max(left, right, extra)]);
+	}
+
+	function restoreE() { loadPreset('abastecimiento'); solveE(); }
+
+	['abastecimiento', 'reposicion', 'opinion'].forEach(key => { const option = document.createElement('option'); option.value = key; option.textContent = presetsE[key].label; elsE.preset.appendChild(option); });
+	elsE.preset.addEventListener('change', () => loadPreset(elsE.preset.value));
+	elsE.solve.addEventListener('click', solveE);
+	elsE.reset.addEventListener('click', restoreE);
+
+	const hamburger = document.getElementById('hamburger');
+	const sidebar = document.getElementById('sidebar');
+	hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
+	document.querySelectorAll('.nav-link').forEach(link => { link.addEventListener('click', () => { if (window.innerWidth <= 900) sidebar.classList.remove('open'); }); });
+
+	loadPreset('abastecimiento');
+	solveE();
+</script>
+</body>
+</html>
